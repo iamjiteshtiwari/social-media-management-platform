@@ -1,6 +1,44 @@
 "use strict";
 window.SMMPageInitializers = window.SMMPageInitializers || {};
-window.SMMPageInitializers.dashboard = function () {
+window.SMMPageInitializers.dashboard = async function () {
+  const mainContent = document.querySelector("#main-content");
+  if (mainContent) mainContent.hidden = true;
+
+  if (!window.SMMApi) {
+    window.location.replace("login.html");
+    return;
+  }
+
+  let sessionResult;
+  try {
+    sessionResult = await window.SMMApi.getSession();
+  } catch (error) {
+    window.SMMApi.clearSession();
+    window.location.replace("login.html");
+    return;
+  }
+
+  if (!sessionResult || !sessionResult.ok) {
+    window.location.replace("login.html");
+    return;
+  }
+
+  if (mainContent) mainContent.hidden = false;
+
+  const logoutLink = document.querySelector("[data-smm-logout]");
+  if (logoutLink && !logoutLink.dataset.bound) {
+    logoutLink.dataset.bound = "true";
+    logoutLink.addEventListener("click", async (event) => {
+      event.preventDefault();
+      logoutLink.setAttribute("aria-disabled", "true");
+      try {
+        await window.SMMApi.logout();
+      } finally {
+        window.location.replace("login.html");
+      }
+    });
+  }
+
   document.querySelectorAll("[data-current-year]").forEach((node) => { node.textContent = String(new Date().getFullYear()); });
   const menuButton = document.querySelector(".menu-toggle");
   const nav = document.querySelector("#dashboard-navigation");

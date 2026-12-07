@@ -31,6 +31,55 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  document.querySelectorAll('[data-auth-form="login"]').forEach((form) => {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const feedback = form.querySelector(".form-feedback");
+      const submit = form.querySelector('button[type="submit"]');
+      if (!feedback || !submit) return;
+      feedback.classList.remove("is-error");
+      feedback.textContent = "";
+      const email = form.querySelector('[name="email"]')?.value.trim() || "";
+      const password = form.querySelector('[name="password"]')?.value || "";
+      const captchaToken = form.querySelector('[name="g-recaptcha-response"]')?.value || "";
+      if (!captchaToken) {
+        feedback.textContent = "Please complete the security verification.";
+        feedback.classList.add("is-error");
+        return;
+      }
+      if (!window.SMMApi) {
+        feedback.textContent = "The sign-in service could not be loaded. Refresh and try again.";
+        feedback.classList.add("is-error");
+        return;
+      }
+      submit.disabled = true;
+      submit.setAttribute("aria-busy", "true");
+      const originalText = submit.textContent;
+      submit.textContent = "Signing in…";
+      try {
+        const result = await window.SMMApi.login(email, password, captchaToken);
+        if (!result.ok) {
+          feedback.textContent = result.code === "INVALID_CREDENTIALS"
+            ? "Email, password or account verification is incorrect."
+            : result.message || "Sign-in could not be completed. Please try again.";
+          feedback.classList.add("is-error");
+          if (window.grecaptcha && typeof window.grecaptcha.reset === "function") window.grecaptcha.reset();
+          return;
+        }
+        feedback.textContent = "Signed in successfully. Opening your workspace…";
+        window.location.assign("dashboard.html");
+      } catch (error) {
+        feedback.textContent = "Could not reach the sign-in service. Please try again.";
+        feedback.classList.add("is-error");
+        if (window.grecaptcha && typeof window.grecaptcha.reset === "function") window.grecaptcha.reset();
+      } finally {
+        submit.disabled = false;
+        submit.removeAttribute("aria-busy");
+        submit.textContent = originalText;
+      }
+    });
+  });
+
   document.querySelectorAll("[data-demo-form]").forEach((form) => {
     form.addEventListener("submit", (event) => {
       event.preventDefault();
