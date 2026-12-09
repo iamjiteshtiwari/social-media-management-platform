@@ -12,14 +12,17 @@
 
 <link rel="stylesheet" href="css/tokens.css"><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/layout.css"><link rel="stylesheet" href="css/workspace-pages.css"><link rel="stylesheet" href="css/dashboard.css">
 <link rel="stylesheet" href="css/workspace-system.css">
-<script src="js/main.js" defer></script><script src="js/workspace-demo-ui.js" defer></script>
+<script src="js/main.js" defer></script>
+  <script src="js/api-client.js" defer></script>
+  <script>document.documentElement.classList.add("smm-auth-check");</script>
+  <script src="js/workspace-auth-guard.js" defer></script><script src="js/workspace-demo-ui.js" defer></script>
   <script src="js/router.js" defer></script>
 </head>
 <body class="workspace-page">
 <a class="skip-link" href="#main-content">Skip to content</a>
 <header class="site-header"><div class="container header-inner">
 <button class="menu-toggle" type="button" aria-label="Open workspace menu" aria-expanded="false" aria-controls="workspace-navigation"><span class="menu-toggle__icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-toggle__label">Menu</span></button>
-<a class="site-brand" href="#destination-choice" aria-label="Choose where to go" aria-haspopup="dialog" aria-controls="destination-choice"><span class="site-brand__code" aria-hidden="true">&lt;/&gt;</span><span class="site-brand__text"><span class="site-brand__prefix">iam</span><span class="site-brand__name">jitesh</span><span class="site-brand__suffix">tiwari</span></span></a>
+<a class="site-brand" href="dashboard.html" aria-label="Workspace dashboard"><span class="site-brand__code" aria-hidden="true">&lt;/&gt;</span><span class="site-brand__text"><span class="site-brand__prefix">iam</span><span class="site-brand__name">jitesh</span><span class="site-brand__suffix">tiwari</span></span></a>
 <nav class="workspace-nav" id="workspace-navigation" aria-label="Workspace navigation">
 <a href="dashboard.html" >Dashboard</a><a href="brand-management.html" >Brands</a><a href="social-accounts.html" >Social accounts</a><a href="content-planner.html" >Calendar</a><a href="publishing-queue.html" >Publishing queue</a><a href="media-library.html" >Media library</a><a href="analytics.html" >Analytics</a><a href="notifications.html" aria-current="page">Notifications</a>
 </nav>
