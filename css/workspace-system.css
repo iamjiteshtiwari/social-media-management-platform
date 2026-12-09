@@ -75,3 +75,11 @@ footer { margin-top:2.5rem; }
 :root[data-theme="dark"] .header-create-link { color:#fff; }
 :root[data-theme="dark"] .is-error,
 :root[data-theme="dark"] .preview-action-feedback.is-error { border-color:#7f1d1d; background:#2b151b; color:#fecaca; }
+
+/* Public website navigation */
+.public-nav { justify-content:flex-end; }
+.public-nav a { font-size:.9rem; }
+@media(max-width:760px) {
+  .public-nav { display:flex; flex-direction:row; flex-wrap:wrap; order:initial; width:auto; overflow:visible; margin-left:auto; }
+  .public-nav a { width:auto; padding:.35rem .45rem; font-size:.78rem; }
+}
