@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const feedback = document.querySelector("#meta-connection-feedback");
   const brandSelect = document.querySelector("#meta-brand-select");
   const pageSelect = document.querySelector("#meta-page-select");
-  const startButton = document.querySelector("[data-meta-connect-start]");
+  const startButtons = [...document.querySelectorAll("[data-meta-connect-start]")];
   const refreshButton = document.querySelector("[data-meta-refresh-pages]");
   const connectButton = document.querySelector("[data-meta-connect-page]");
 
@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!session || !session.token) {
     announce("Please sign in first to connect a Facebook Page.", true);
     if (brandSelect) setOptions(brandSelect, [], "Sign in to load brands", "id", "name");
-    [startButton, refreshButton, connectButton].forEach((button) => {
+    [...startButtons, refreshButton, connectButton].forEach((button) => {
       if (button) button.disabled = true;
     });
     return;
@@ -75,18 +75,18 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  startButton?.addEventListener("click", async () => {
+  startButtons.forEach((startButton) => startButton.addEventListener("click", async () => {
     try {
-      startButton.disabled = true;
+      startButtons.forEach((button) => { button.disabled = true; });
       announce("Preparing secure Facebook authorization…");
       const result = await window.SMMApi.startMetaOAuth(sessionToken);
       if (!result.ok || !result.authorization_url) throw new Error(result.code || "OAUTH_START_FAILED");
       window.location.assign(result.authorization_url);
     } catch (error) {
       announce("Facebook authorization could not start. Confirm the updated TEST backend is deployed and Meta settings are configured.", true);
-      startButton.disabled = false;
+      startButtons.forEach((button) => { button.disabled = false; });
     }
-  });
+  }));
 
   refreshButton?.addEventListener("click", async () => {
     try {
