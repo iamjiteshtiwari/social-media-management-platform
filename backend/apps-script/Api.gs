@@ -170,6 +170,15 @@ function doPost(e) {
       );
     }
 
+    // LIST BRANDS FOR THE AUTHENTICATED USER
+    if (action === "listBrands") {
+      const context = validateSessionToken_(String(payload.sessionToken || ""));
+      if (!context || !context.user || !context.user.user_id) {
+        return jsonResponse_({ ok: false, code: "SESSION_INVALID" });
+      }
+      return jsonResponse_(listUserBrands_(String(context.user.user_id)));
+    }
+
     // LIST FACEBOOK PAGES DISCOVERED DURING META OAUTH
     if (action === "listMetaPendingPages") {
       return jsonResponse_(
