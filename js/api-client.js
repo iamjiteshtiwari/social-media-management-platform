@@ -83,6 +83,10 @@
     return request("listBrands", { sessionToken });
   }
 
+  async function createBrand(sessionToken, brand) {
+    return request("createBrand", { sessionToken, ...brand });
+  }
+
   async function startMetaOAuth(sessionToken) {
     return request("startMetaOAuth", { sessionToken });
   }
@@ -97,6 +101,6 @@
 
   window.SMMApi = Object.freeze({
     request, login, getSession, logout, readSession, clearSession,
-    listBrands, startMetaOAuth, listMetaPendingPages, connectMetaPage
+    listBrands, createBrand, startMetaOAuth, listMetaPendingPages, connectMetaPage
   });
 })();
