@@ -179,6 +179,25 @@ function doPost(e) {
       return jsonResponse_(listUserBrands_(String(context.user.user_id)));
     }
 
+    // CREATE A BRAND FOR THE AUTHENTICATED USER
+    if (action === "createBrand") {
+      const context = validateSessionToken_(String(payload.sessionToken || ""));
+      if (!context || !context.user || !context.user.user_id) {
+        return jsonResponse_({ ok: false, code: "SESSION_INVALID" });
+      }
+      try {
+        return jsonResponse_(
+          createUserBrand_(String(context.user.user_id), payload)
+        );
+      } catch (brandError) {
+        const code = String(brandError && brandError.message || "");
+        if (["INVALID_BRAND", "USER_RESOURCES_NOT_READY", "TRY_AGAIN"].indexOf(code) >= 0) {
+          return jsonResponse_({ ok: false, code: code });
+        }
+        throw brandError;
+      }
+    }
+
     // LIST FACEBOOK PAGES DISCOVERED DURING META OAUTH
     if (action === "listMetaPendingPages") {
       return jsonResponse_(
