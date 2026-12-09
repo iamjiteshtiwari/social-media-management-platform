@@ -80,10 +80,10 @@ window.SMMPageInitializers.dashboard = async function () {
 
   document.querySelectorAll("[data-current-year]").forEach((node) => { node.textContent = String(new Date().getFullYear()); });
   const menuButton = document.querySelector(".menu-toggle");
-  const nav = document.querySelector("#dashboard-navigation");
+  const nav = document.querySelector("#workspace-navigation");
   const closeCurrentMenu = (restoreFocus = false) => {
     const currentButton = document.querySelector(".menu-toggle");
-    const currentNav = document.querySelector("#dashboard-navigation");
+    const currentNav = document.querySelector("#workspace-navigation");
     if (!currentButton || !currentNav) return;
     currentButton.setAttribute("aria-expanded", "false");
     currentButton.setAttribute("aria-label", "Open workspace menu");
@@ -105,12 +105,12 @@ window.SMMPageInitializers.dashboard = async function () {
   if (!window.__smmDashboardMenuListeners) {
     document.addEventListener("click", (event) => {
       const currentButton = document.querySelector(".menu-toggle");
-      const currentNav = document.querySelector("#dashboard-navigation");
+      const currentNav = document.querySelector("#workspace-navigation");
       if (currentButton && currentNav && currentNav.classList.contains("is-open") &&
           !currentNav.contains(event.target) && !currentButton.contains(event.target)) closeCurrentMenu();
     });
     document.addEventListener("keydown", (event) => {
-      const currentNav = document.querySelector("#dashboard-navigation");
+      const currentNav = document.querySelector("#workspace-navigation");
       if (event.key === "Escape" && currentNav && currentNav.classList.contains("is-open")) closeCurrentMenu(true);
     });
     window.addEventListener("resize", () => {
