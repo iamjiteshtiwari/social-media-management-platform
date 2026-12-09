@@ -9,17 +9,56 @@ window.SMMPageInitializers.dashboard = async function () {
     return;
   }
 
+  const showSessionCheckError = () => {
+    let panel = document.querySelector("#session-check-error");
+    if (!panel) {
+      panel = document.createElement("section");
+      panel.id = "session-check-error";
+      panel.setAttribute("role", "alert");
+      panel.setAttribute("aria-live", "assertive");
+      panel.style.maxWidth = "560px";
+      panel.style.margin = "48px auto";
+      panel.style.padding = "24px";
+      panel.style.border = "1px solid #d6dbe3";
+      panel.style.borderRadius = "12px";
+      panel.style.background = "#ffffff";
+      panel.style.color = "#182230";
+
+      const heading = document.createElement("h1");
+      heading.textContent = "Unable to verify your session";
+      heading.style.marginTop = "0";
+
+      const message = document.createElement("p");
+      message.textContent = "The service may be temporarily unavailable. Your sign-in has been kept. Please try again.";
+      
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Retry connection";
+      retry.addEventListener("click", () => window.location.reload());
+
+      panel.append(heading, message, retry);
+      document.body.append(panel);
+    }
+    panel.hidden = false;
+  };
+
   let sessionResult;
   try {
     sessionResult = await window.SMMApi.getSession();
   } catch (error) {
-    window.SMMApi.clearSession();
-    window.location.replace("login.html");
+    // Network, HTTP, or malformed-response errors do not prove that the
+    // server-side session is invalid. Keep the credential and offer retry.
+    showSessionCheckError();
     return;
   }
 
   if (!sessionResult || !sessionResult.ok) {
-    window.location.replace("login.html");
+    if (!sessionResult || sessionResult.code === "SESSION_MISSING" ||
+        sessionResult.code === "SESSION_INVALID") {
+      window.location.replace("login.html");
+      return;
+    }
+    showSessionCheckError();
     return;
   }
 
