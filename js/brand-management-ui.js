@@ -135,8 +135,17 @@ window.SMMPageInitializers.brandManagement = function () {
         return;
       }
     }
-    if (!brand.timezone || !Intl.supportedValuesOf("timeZone").includes(brand.timezone)) {
-      announce("Choose a valid timezone for this brand.", true);
+    let validTimezone = false;
+    try {
+      if (brand.timezone) {
+        new Intl.DateTimeFormat("en", { timeZone: brand.timezone }).format();
+        validTimezone = true;
+      }
+    } catch (error) {
+      validTimezone = false;
+    }
+    if (!validTimezone) {
+      announce("Choose a valid publishing timezone for this brand.", true);
       root.querySelector("#brand-timezone")?.focus();
       return;
     }
