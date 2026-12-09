@@ -186,3 +186,8 @@
 /* Media library result status */
 .media-results-count { margin:.75rem 0; color:var(--color-text-muted); font-size:var(--font-size-small); }
 #media-filter-empty { margin:1rem 0; padding:1rem; border:1px dashed var(--color-border); border-radius:var(--radius-medium); color:var(--color-text-muted); text-align:center; }
+
+/* Publishing queue filter feedback */
+.queue-results-count { margin:0 0 var(--space-3); color:var(--color-text-muted); font-size:var(--font-size-small); }
+.filter-tab:focus-visible { outline:2px solid var(--color-primary); outline-offset:2px; }
+@media(max-width:760px) { .queue-toolbar { align-items:stretch; } .filter-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .filter-tab { text-align:center; } .queue-toolbar input { width:100%; } .panel-section { padding:var(--space-3); } }
