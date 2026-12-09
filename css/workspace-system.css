@@ -92,3 +92,7 @@ html.smm-auth-check::after {
   color:var(--color-text,#172033); font:600 1rem system-ui,sans-serif;
 }
 .auth-connection-notice { margin:3rem auto; max-width:42rem; }
+
+
+/* Keep the shared footer at the bottom on short workspace pages. */
+body > footer { margin-top: auto; }
