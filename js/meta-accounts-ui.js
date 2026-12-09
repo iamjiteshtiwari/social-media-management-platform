@@ -55,6 +55,15 @@ window.SMMPageInitializers.metaAccounts = function () {
       select.value = previousValue;
     }
   };
+  const updateConnectAvailability = () => {
+    if (connectButton) {
+      connectButton.disabled = !brandSelect?.value || !pageSelect?.value;
+    }
+  };
+  brandSelect?.addEventListener("change", updateConnectAvailability);
+  pageSelect?.addEventListener("change", updateConnectAvailability);
+  updateConnectAvailability();
+
   const getSessionToken = () => window.SMMApi?.readSession()?.token || "";
   const showSessionExpired = () => {
     announce("Your session is no longer valid. Please sign in again.", true);
@@ -81,6 +90,7 @@ window.SMMPageInitializers.metaAccounts = function () {
     }
     const brands = Array.isArray(result.brands) ? result.brands : [];
     setOptions(brandSelect, brands, brands.length ? "Choose a brand" : "No active brands found", "brand_id", "brand_name");
+    updateConnectAvailability();
     if (brandCount) brandCount.textContent = String(brands.length);
     if (brandCountNote) brandCountNote.textContent = brands.length ? "Active brands in your workspace" : "Create a brand before connecting a Page";
     if (!brands.length) announce("No active brands found. Create a brand first, then connect a Facebook Page.", true);
@@ -98,6 +108,7 @@ window.SMMPageInitializers.metaAccounts = function () {
     }
     const pages = Array.isArray(result.pages) ? result.pages : [];
     setOptions(pageSelect, pages, pages.length ? "Choose a Facebook Page" : "No pending Pages found", "page_id", "page_name");
+    updateConnectAvailability();
     announce(pages.length
       ? pages.length + " Facebook Page(s) available. Choose a brand and Page."
       : "No pending Pages found. Connect Facebook first, then refresh this list.");
@@ -188,6 +199,7 @@ window.SMMPageInitializers.metaAccounts = function () {
         return;
       }
       announce("Facebook Page connected to the selected brand.");
+      if (connectedCount) connectedCount.textContent = "—";
       await loadPages();
     } catch (error) {
       announce("The Page connection request could not be completed. Your session is retained; please retry.", true);
