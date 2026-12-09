@@ -11,6 +11,24 @@ window.SMMPageInitializers.brandManagement = function () {
   const submit = root.querySelector("#brand-create-submit");
   const refresh = root.querySelector("#brand-refresh");
   const nameInput = root.querySelector("#brand-name");
+  const timezoneSelect = root.querySelector("#brand-timezone");
+  if (timezoneSelect && typeof Intl.supportedValuesOf === "function") {
+    const selectedTimezone = timezoneSelect.value || "Asia/Kolkata";
+    const timezones = Intl.supportedValuesOf("timeZone");
+    const fragment = document.createDocumentFragment();
+    const defaultOption = document.createElement("option");
+    defaultOption.value = "";
+    defaultOption.textContent = "Select a publishing timezone";
+    fragment.append(defaultOption);
+    timezones.forEach((timezone) => {
+      const option = document.createElement("option");
+      option.value = timezone;
+      option.textContent = timezone.replace(/_/g, " ") + " (" + timezone + ")";
+      fragment.append(option);
+    });
+    timezoneSelect.replaceChildren(fragment);
+    timezoneSelect.value = timezones.includes(selectedTimezone) ? selectedTimezone : "";
+  }
 
   const announce = (message, isError = false) => {
     if (!feedback) return;
@@ -117,7 +135,7 @@ window.SMMPageInitializers.brandManagement = function () {
         return;
       }
     }
-    if (!Intl.DateTimeFormat().resolvedOptions().timeZone || !brand.timezone) {
+    if (!brand.timezone || !Intl.supportedValuesOf("timeZone").includes(brand.timezone)) {
       announce("Choose a valid timezone for this brand.", true);
       root.querySelector("#brand-timezone")?.focus();
       return;
