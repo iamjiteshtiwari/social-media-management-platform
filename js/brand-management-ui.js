@@ -136,6 +136,9 @@ window.SMMPageInitializers.brandManagement = function () {
     catch (error) { announce("Could not reach the TEST backend. Please retry.", true); }
     finally { setBusy(refresh, false); }
   });
-  loadBrands().catch(() => announce("Could not reach the TEST backend. Please retry.", true));
+  loadBrands().catch(() => {
+    announce("Could not load brands from the TEST backend. Check your workspace setup or retry.", true);
+    if (list) list.replaceChildren(makeText("p", "Brand list unavailable. Your saved data has not been deleted.", "panel-muted"));
+  });
 };
 document.addEventListener("DOMContentLoaded", window.SMMPageInitializers.brandManagement);
