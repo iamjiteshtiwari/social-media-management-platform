@@ -124,3 +124,13 @@ function getMetaPendingPages_(userId) {
     return [];
   }
 }
+
+function removeMetaPendingPage_(userId, pageId) {
+  const suffix = metaUserPropertySuffix_(userId);
+  const key = META_PENDING_PAGES_PREFIX + suffix;
+  const remaining = getMetaPendingPages_(userId).filter(function (page) {
+    return String(page.page_id || "") !== String(pageId || "");
+  });
+  PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(remaining));
+  return remaining.length;
+}
