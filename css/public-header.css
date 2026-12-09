@@ -38,3 +38,29 @@
   .site-brand { font-size:.9rem; }
 }
 :root[data-theme="dark"] .account-popover { background:var(--color-surface); border-color:var(--color-border); }
+
+/* Mobile public navigation: collapsed by default and opened only by the menu control. */
+.public-menu-toggle {
+  display:none; width:2.45rem; height:2.45rem; flex:0 0 auto; align-items:center; justify-content:center;
+  border:1px solid var(--color-border); border-radius:.6rem; background:var(--color-page);
+  color:var(--color-text); cursor:pointer;
+}
+.public-menu-toggle svg { width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
+@media(max-width:760px) {
+  .header-inner { position:relative; flex-wrap:nowrap; min-height:4.25rem; }
+  .public-menu-toggle { display:inline-flex; order:3; }
+  .public-nav {
+    display:none; position:absolute; top:calc(100% + .35rem); left:.65rem; right:.65rem; z-index:950;
+    flex-direction:column; align-items:stretch; gap:.2rem; margin:0; padding:.6rem;
+    border:1px solid var(--color-border); border-radius:.9rem; background:var(--color-page);
+    box-shadow:var(--shadow-panel);
+  }
+  .public-nav.is-open { display:flex; }
+  .public-nav a { justify-content:center; width:100%; min-height:2.75rem; padding:.65rem .8rem; font-size:.92rem; }
+  .header-actions { margin-left:auto; }
+}
+@media(max-width:390px) {
+  .header-inner { gap:.4rem; }
+  .site-brand { font-size:.88rem; }
+  .account-icon-link,.theme-toggle,.public-menu-toggle { width:2.25rem; height:2.25rem; }
+}
