@@ -147,9 +147,8 @@ document.addEventListener("DOMContentLoaded", () => {
       window.clearTimeout(accountHoverTimer);
       openAccountPopover();
     };
-    accountButton.addEventListener("pointerenter", (event) => {
-      if (event.pointerType !== "touch") keepAccountOpen();
-    });
+    // Do not open on pointerenter: browsers can synthesize focus before click.
+    // Opening here would make the following click immediately toggle the menu closed.
     accountButton.addEventListener("pointerleave", (event) => {
       if (event.pointerType !== "touch") scheduleAccountClose();
     });
@@ -159,7 +158,11 @@ document.addEventListener("DOMContentLoaded", () => {
     accountPopover.addEventListener("pointerleave", (event) => {
       if (event.pointerType !== "touch") scheduleAccountClose();
     });
-    accountButton.addEventListener("focus", keepAccountOpen);
+    accountButton.addEventListener("focus", (event) => {
+      // Keyboard focus should reveal the menu; touch/click focus must leave
+      // opening to the click handler so the first tap opens it reliably.
+      if (event.target.matches(":focus-visible")) keepAccountOpen();
+    });
     accountButton.addEventListener("blur", (event) => {
       if (!accountPopover.contains(event.relatedTarget)) scheduleAccountClose();
     });
