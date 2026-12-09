@@ -83,3 +83,12 @@ footer { margin-top:2.5rem; }
   .public-nav { display:flex; flex-direction:row; flex-wrap:wrap; order:initial; width:auto; overflow:visible; margin-left:auto; }
   .public-nav a { width:auto; padding:.35rem .45rem; font-size:.78rem; }
 }
+
+/* Avoid showing protected workspace content before server session verification. */
+html.smm-auth-check body { visibility:hidden; }
+html.smm-auth-check::after {
+  content:"Verifying your session…"; position:fixed; inset:0; z-index:9999;
+  display:grid; place-items:center; background:var(--color-background,#f7f9fc);
+  color:var(--color-text,#172033); font:600 1rem system-ui,sans-serif;
+}
+.auth-connection-notice { margin:3rem auto; max-width:42rem; }
