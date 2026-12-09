@@ -192,7 +192,7 @@ document.addEventListener("DOMContentLoaded", () => {
           link.setAttribute("aria-disabled", "true");
           small.textContent = "Signing out…";
           try { await window.SMMApi?.logout(); }
-          finally { window.location.assign("login.html"); }
+          finally { window.location.assign("index.html"); }
         });
         else link.addEventListener("click", () => closeAccountPopover());
       };
@@ -224,7 +224,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const destinationModal = document.querySelector("#destination-choice");
   const brandLink = document.querySelector(".site-brand");
 
-  if (destinationModal && brandLink) {
+  if (destinationModal && brandLink && brandLink.getAttribute("href") === "#destination-choice") {
     const dialog = destinationModal.querySelector('[role="dialog"]');
     const closeButtons = destinationModal.querySelectorAll("[data-destination-close]");
     let previousFocus = null;
