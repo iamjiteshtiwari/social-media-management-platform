@@ -138,7 +138,8 @@ window.SMMPageInitializers.dashboard = async function () {
 
   const monthHeading = document.querySelector("#calendar-month");
   const calendarCells = document.querySelector("#calendar-cells");
-  let displayedMonth = new Date(2026, 9, 1);
+  const now = new Date();
+  let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const renderMonth = () => {
     if (!monthHeading || !calendarCells) return;
     monthHeading.textContent = displayedMonth.toLocaleDateString("en-IN", {month:"long", year:"numeric"});
