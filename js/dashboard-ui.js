@@ -64,6 +64,102 @@ window.SMMPageInitializers.dashboard = async function () {
 
   if (mainContent) mainContent.hidden = false;
 
+  // Load the one workspace resource currently supported by the TEST API.
+  // Keep unsupported metrics unknown rather than showing invented zeroes.
+  const dashboardMetrics = mainContent?.querySelectorAll(".metric-card") || [];
+  const brandPanel = mainContent?.querySelector("#brands");
+  const previewBanner = mainContent?.querySelector(".preview-banner");
+  const brandCta = mainContent?.querySelector(".dashboard-welcome .button-link");
+  if (brandCta) {
+    brandCta.href = "brand-management.html";
+    brandCta.innerHTML = 'Manage brands <span aria-hidden="true">→</span>';
+  }
+  if (previewBanner) {
+    const message = previewBanner.querySelector("p");
+    if (message) message.textContent = "Live workspace data is shown where the TEST API supports it. Connected-account, post and publishing metrics will appear when their read APIs are available.";
+  }
+  if (brandPanel) {
+    const status = brandPanel.querySelector(".panel-tag");
+    if (status) status.textContent = "Loading…";
+  }
+  try {
+    const activeSession = window.SMMApi.readSession();
+    if (activeSession?.token) {
+      const brandResult = await window.SMMApi.listBrands(activeSession.token);
+      if (brandResult?.ok && Array.isArray(brandResult.brands)) {
+        const brands = brandResult.brands;
+        if (dashboardMetrics[0]) {
+          const value = dashboardMetrics[0].querySelector("strong");
+          const foot = dashboardMetrics[0].querySelector(".metric-foot");
+          if (value) value.textContent = String(brands.length);
+          if (foot) foot.textContent = brands.length === 1 ? "1 brand in your workspace" : "Brands in your workspace";
+        }
+        if (brandPanel) {
+          const status = brandPanel.querySelector(".panel-tag");
+          const oldState = brandPanel.querySelector(".empty-state");
+          const list = document.createElement("div");
+          list.className = "dashboard-brand-list";
+          if (!brands.length) {
+            const empty = document.createElement("div");
+            empty.className = "empty-state";
+            const heading = document.createElement("h3");
+            heading.textContent = "Create your first brand";
+            const copy = document.createElement("p");
+            copy.textContent = "A brand keeps its social accounts, content and media organized in one workspace.";
+            const link = document.createElement("a");
+            link.href = "brand-management.html";
+            link.textContent = "Create a brand →";
+            empty.append(heading, copy, link);
+            list.append(empty);
+          } else {
+            brands.forEach((brand) => {
+              const item = document.createElement("article");
+              item.className = "brand-list-card";
+              const heading = document.createElement("h3");
+              heading.textContent = brand.brand_name || "Untitled brand";
+              item.append(heading);
+              if (brand.description) {
+                const description = document.createElement("p");
+                description.textContent = brand.description;
+                item.append(description);
+              }
+              const details = document.createElement("p");
+              details.className = "panel-muted";
+              details.textContent = "Timezone: " + (brand.timezone || "Not specified");
+              item.append(details);
+              list.append(item);
+            });
+            const manage = document.createElement("a");
+            manage.href = "brand-management.html";
+            manage.textContent = "Manage all brands →";
+            list.append(manage);
+          }
+          oldState?.replaceWith(list);
+          if (status) status.textContent = brands.length + (brands.length === 1 ? " brand" : " brands");
+        }
+      } else if (brandPanel) {
+        const status = brandPanel.querySelector(".panel-tag");
+        if (status) status.textContent = "Unavailable";
+        const empty = brandPanel.querySelector(".empty-state");
+        if (empty) {
+          const copy = empty.querySelector("p");
+          if (copy) copy.textContent = "Your brand list could not be loaded. Open Brands to retry; no data has been changed.";
+          const link = empty.querySelector("a");
+          if (link) { link.href = "brand-management.html"; link.textContent = "Open brand management →"; }
+        }
+      }
+    }
+  } catch (error) {
+    if (brandPanel) {
+      const status = brandPanel.querySelector(".panel-tag");
+      if (status) status.textContent = "Unavailable";
+      const copy = brandPanel.querySelector(".empty-state p");
+      if (copy) copy.textContent = "Could not reach the TEST backend. Open Brands to retry; no data has been changed.";
+      const link = brandPanel.querySelector(".empty-state a");
+      if (link) { link.href = "brand-management.html"; link.textContent = "Open brand management →"; }
+    }
+  }
+
   const logoutLink = document.querySelector("[data-smm-logout]");
   if (logoutLink && !logoutLink.dataset.bound) {
     logoutLink.dataset.bound = "true";
