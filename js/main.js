@@ -85,6 +85,39 @@ document.addEventListener("DOMContentLoaded", () => {
   const status = document.querySelector("#app-status");
   if (status) status.textContent = "Frontend scaffold loaded";
 
+  const publicMenuButton = document.querySelector("[data-public-menu-toggle]");
+  const publicMenu = document.querySelector("#public-navigation");
+
+  if (publicMenuButton && publicMenu) {
+    const closePublicMenu = (restoreFocus = false) => {
+      publicMenu.classList.remove("is-open");
+      publicMenuButton.setAttribute("aria-expanded", "false");
+      publicMenuButton.setAttribute("aria-label", "Open main navigation");
+      if (restoreFocus) publicMenuButton.focus();
+    };
+    const openPublicMenu = () => {
+      publicMenu.classList.add("is-open");
+      publicMenuButton.setAttribute("aria-expanded", "true");
+      publicMenuButton.setAttribute("aria-label", "Close main navigation");
+    };
+    publicMenuButton.addEventListener("click", () => {
+      if (publicMenuButton.getAttribute("aria-expanded") === "true") closePublicMenu();
+      else openPublicMenu();
+    });
+    publicMenu.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => closePublicMenu()));
+    document.addEventListener("click", (event) => {
+      if (publicMenuButton.getAttribute("aria-expanded") !== "true") return;
+      if (!publicMenu.contains(event.target) && !publicMenuButton.contains(event.target)) closePublicMenu();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && publicMenuButton.getAttribute("aria-expanded") === "true") closePublicMenu(true);
+    });
+    window.addEventListener("resize", () => {
+      if (window.matchMedia("(min-width: 761px)").matches) closePublicMenu();
+    });
+    closePublicMenu();
+  }
+
   const accountButton = document.querySelector(".account-icon-link");
   const accountPopover = document.querySelector("#account-options");
 
