@@ -182,3 +182,7 @@
 /* Brand form controls: keep the timezone selector visually consistent with text fields. */
 .brand-field select { width:100%; min-height:2.75rem; padding:.65rem .75rem; border:1px solid var(--color-border); border-radius:var(--radius-small); background:var(--color-page); color:var(--color-text); font:inherit; }
 .brand-field select:focus-visible { outline:2px solid var(--color-primary); outline-offset:2px; }
+
+/* Media library result status */
+.media-results-count { margin:.75rem 0; color:var(--color-text-muted); font-size:var(--font-size-small); }
+#media-filter-empty { margin:1rem 0; padding:1rem; border:1px dashed var(--color-border); border-radius:var(--radius-medium); color:var(--color-text-muted); text-align:center; }
