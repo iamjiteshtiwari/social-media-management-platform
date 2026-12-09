@@ -164,7 +164,9 @@ function discoverMetaFacebookPages_(userToken, ownerUserId, userExpiry, appSecre
       owner_user_id: ownerUserId,
       asset_type: "facebook_page",
       token_type: "bearer",
-      expires_at: userExpiry
+      // Page-token expiry is not assumed to match the user-token expiry.
+      // Leave blank until a dedicated token-debug/validation flow records it.
+      expires_at: ""
     });
 
     pages.push({
