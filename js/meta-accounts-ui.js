@@ -73,6 +73,9 @@ window.SMMPageInitializers.metaAccounts = function () {
     if (!token) return showSessionExpired();
     const result = await window.SMMApi.listBrands(token);
     if (!result?.ok) {
+      setOptions(brandSelect, [], "Brands unavailable — retry", "brand_id", "brand_name");
+      if (brandCount) brandCount.textContent = "—";
+      if (brandCountNote) brandCountNote.textContent = "Could not load brands";
       handleApiFailure(result, "Could not load your brands. Please retry.");
       throw new Error(result?.code || "BRANDS_UNAVAILABLE");
     }
@@ -125,7 +128,11 @@ window.SMMPageInitializers.metaAccounts = function () {
       await loadPages();
     } catch (error) {
       // Keep the session and controls available after transient network failures.
-      announce("Could not reach the TEST backend. Your sign-in is kept; use Refresh Pages or reload and retry.", true);
+      setOptions(brandSelect, [], "Brands unavailable — retry", "brand_id", "brand_name");
+      setOptions(pageSelect, [], "Pages unavailable — retry", "page_id", "page_name");
+      if (brandCount) brandCount.textContent = "—";
+      if (brandCountNote) brandCountNote.textContent = "Backend request failed";
+      announce("Could not load workspace data from the TEST backend. Your sign-in is kept; retry after checking the backend.", true);
     }
   }
 
@@ -157,6 +164,7 @@ window.SMMPageInitializers.metaAccounts = function () {
       setBusy(refreshButton, true, "Refreshing…");
       await loadPages();
     } catch (error) {
+      setOptions(pageSelect, [], "Pages unavailable — retry", "page_id", "page_name");
       // loadPages has already displayed the specific failure.
     } finally {
       setBusy(refreshButton, false);
