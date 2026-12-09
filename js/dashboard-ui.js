@@ -273,55 +273,56 @@ window.SMMPageInitializers.dashboard = async function () {
   const search = document.querySelector("#media-search");
   const mediaType = document.querySelector("#media-type");
   const mediaItems = [...document.querySelectorAll(".media-library-item")];
-  const filterMedia = () => {
-    const term = (search?.value || "").trim().toLowerCase();
-    const type = mediaType?.value || "All files";
-    mediaItems.forEach((item) => {
-      const matchesText = item.textContent.toLowerCase().includes(term);
-      const itemType = item.dataset.mediaType || "other";
-      const matchesType = type === "All files" || (type === "Images" && itemType === "image") || (type === "Videos" && itemType === "video") || (type === "Documents" && itemType === "document");
-      item.hidden = !(matchesText && matchesType);
-    });
-    if (search?.value || (mediaType && mediaType.value !== "All files")) announce("Filtered illustrative media items only. No media service is connected.");
-  };
-  if (search) search.addEventListener("input", filterMedia);
-  if (mediaType) mediaType.addEventListener("change", filterMedia);
-
   const mediaGrid = document.querySelector(".media-library-grid");
+  const resultsCount = document.querySelector("#media-results-count");
+  let empty = document.querySelector("#media-filter-empty");
+
   if (mediaGrid && mediaItems.length) {
-    let empty = document.querySelector("#media-filter-empty");
     if (!empty) {
       empty = document.createElement("p");
       empty.id = "media-filter-empty";
       empty.className = "panel-muted";
       empty.setAttribute("role", "status");
-      empty.textContent = "No media items match these filters.";
+      empty.textContent = "No sample media matches your search. Try another name or file type.";
       empty.hidden = true;
       mediaGrid.insertAdjacentElement("afterend", empty);
     }
-    const updateMediaEmptyState = () => {
-      empty.hidden = mediaItems.some((item) => !item.hidden);
+
+    const filterMedia = () => {
+      const term = (search?.value || "").trim().toLocaleLowerCase();
+      const type = mediaType?.value || "All files";
+      let visibleCount = 0;
+
+      mediaItems.forEach((item) => {
+        const matchesText = item.textContent.toLocaleLowerCase().includes(term);
+        const itemType = item.dataset.mediaType || "other";
+        const matchesType = type === "All files" ||
+          (type === "Images" && itemType === "image") ||
+          (type === "Videos" && itemType === "video") ||
+          (type === "Documents" && itemType === "document");
+        const visible = matchesText && matchesType;
+        item.hidden = !visible;
+        if (visible) visibleCount += 1;
+      });
+
+      if (empty) empty.hidden = visibleCount > 0;
+      if (resultsCount) {
+        resultsCount.textContent = visibleCount + (visibleCount === 1 ? " sample item shown" : " sample items shown");
+      }
     };
-    const previousFilterMedia = filterMedia;
-    const filterMediaWithEmptyState = () => { previousFilterMedia(); updateMediaEmptyState(); };
-    if (search) {
-      search.removeEventListener("input", filterMedia);
-      search.addEventListener("input", filterMediaWithEmptyState);
-    }
-    if (mediaType) {
-      mediaType.removeEventListener("change", filterMedia);
-      mediaType.addEventListener("change", filterMediaWithEmptyState);
-    }
-    updateMediaEmptyState();
-  }
-  const resetMediaFilters = document.querySelector("[data-reset-media-filters]");
-  if (resetMediaFilters) resetMediaFilters.addEventListener("click", () => {
-    if (search) search.value = "";
-    if (mediaType) mediaType.value = "All files";
+
+    search?.addEventListener("input", filterMedia);
+    mediaType?.addEventListener("change", filterMedia);
+
+    document.querySelector("[data-reset-media-filters]")?.addEventListener("click", () => {
+      if (search) search.value = "";
+      if (mediaType) mediaType.value = "All files";
+      filterMedia();
+      search?.focus();
+    });
+
     filterMedia();
-    const empty = document.querySelector("#media-filter-empty");
-    if (empty) empty.hidden = true;
-    announce("Media search and type filters have been reset. Sample items only.");
-  });
+  }
+
 };
 document.addEventListener("DOMContentLoaded", window.SMMPageInitializers.dashboard);
