@@ -22,7 +22,11 @@ const AppConfig = Object.freeze({
     ENABLE_SCHEMA_INITIALIZATION: "ENABLE_SCHEMA_INITIALIZATION",
     OPERATIONAL_TEST_SPREADSHEET_ID: "OPERATIONAL_TEST_SPREADSHEET_ID",
     ENABLE_OPERATIONAL_SCHEMA_INITIALIZATION: "ENABLE_OPERATIONAL_SCHEMA_INITIALIZATION",
-    ENABLE_MEDIA_CLEANUP: "ENABLE_MEDIA_CLEANUP"
+    ENABLE_MEDIA_CLEANUP: "ENABLE_MEDIA_CLEANUP",
+    META_APP_ID: "META_APP_ID",
+    META_APP_SECRET: "META_APP_SECRET",
+    META_CONFIG_ID: "META_CONFIG_ID",
+    META_REDIRECT_URI: "META_REDIRECT_URI"
   }),
   API_VERSION: "0.1.0",
   APP_HOSTNAME_DEFAULT: "social.iamjiteshtiwari.in"
@@ -77,3 +81,58 @@ function parseCaptchaMinScore_() {
   }
   return score;
 }
+
+
+function auditFeatureFlagStatesReadOnly() {
+  const p = PropertiesService.getScriptProperties();
+
+  const flags = [
+    "ENABLE_PUBLIC_REGISTRATION",
+    "ENABLE_PUBLIC_RECOVERY",
+    "ENABLE_SCHEMA_INITIALIZATION",
+    "ENABLE_OPERATIONAL_SCHEMA_INITIALIZATION",
+    "ENABLE_MEDIA_CLEANUP",
+    "ENABLE_FIRST_ADMIN_BOOTSTRAP"
+  ];
+
+  const results = flags.map(function (name) {
+    const value = p.getProperty(name);
+
+    return {
+      flag: name,
+      state: value === "YES" ? "ENABLED" : "DISABLED",
+      configured: Boolean(value && value.trim())
+    };
+  });
+
+  Logger.log(JSON.stringify(results, null, 2));
+}
+function auditLoginSessionConfigurationReadOnly() {
+  const properties = PropertiesService.getScriptProperties();
+
+  const required = [
+    "MASTER_SPREADSHEET_ID",
+    "SESSION_HMAC_SECRET",
+    "SESSION_TOKEN_GENERATION_SECRET",
+    "RECAPTCHA_LOGIN_SECRET"
+  ];
+
+  const results = required.map(function (name) {
+    const value = properties.getProperty(name);
+
+    return {
+      property: name,
+      configured: Boolean(value && String(value).trim())
+    };
+  });
+
+  const result = {
+    audit: "LOGIN_SESSION_CONFIGURATION_READ_ONLY",
+    results: results,
+    noChangesMade: true
+  };
+
+  Logger.log(JSON.stringify(result, null, 2));
+  return result;
+}
+
