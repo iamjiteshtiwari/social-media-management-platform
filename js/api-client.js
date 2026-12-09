@@ -76,5 +76,24 @@
     }
   }
 
-  window.SMMApi = Object.freeze({ login, getSession, logout, readSession, clearSession });
+  async function listBrands(sessionToken) {
+    return request("listBrands", { sessionToken });
+  }
+
+  async function startMetaOAuth(sessionToken) {
+    return request("startMetaOAuth", { sessionToken });
+  }
+
+  async function listMetaPendingPages(sessionToken) {
+    return request("listMetaPendingPages", { sessionToken });
+  }
+
+  async function connectMetaPage(sessionToken, brandId, pageId) {
+    return request("connectMetaPage", { sessionToken, brandId, pageId });
+  }
+
+  window.SMMApi = Object.freeze({
+    request, login, getSession, logout, readSession, clearSession,
+    listBrands, startMetaOAuth, listMetaPendingPages, connectMetaPage
+  });
 })();
