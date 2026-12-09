@@ -100,11 +100,26 @@ window.SMMPageInitializers.brandManagement = function () {
       brand_name: String(data.get("brand_name") || "").trim(),
       description: String(data.get("description") || "").trim(),
       website_url: String(data.get("website_url") || "").trim(),
-      timezone: "Asia/Kolkata"
+      timezone: String(data.get("timezone") || "Asia/Kolkata")
     };
     if (brand.brand_name.length < 2) {
       announce("Brand name must contain at least 2 characters.", true);
       nameInput?.focus();
+      return;
+    }
+    if (brand.website_url) {
+      try {
+        const website = new URL(brand.website_url);
+        if (website.protocol !== "https:" && website.protocol !== "http:") throw new Error("INVALID_PROTOCOL");
+      } catch (error) {
+        announce("Enter a valid website address beginning with https:// or http://.", true);
+        root.querySelector("#brand-website")?.focus();
+        return;
+      }
+    }
+    if (!Intl.DateTimeFormat().resolvedOptions().timeZone || !brand.timezone) {
+      announce("Choose a valid timezone for this brand.", true);
+      root.querySelector("#brand-timezone")?.focus();
       return;
     }
     setBusy(submit, true, "Saving brand…");
