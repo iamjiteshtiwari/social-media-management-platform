@@ -1,0 +1,141 @@
+"use strict";
+window.SMMPageInitializers = window.SMMPageInitializers || {};
+window.SMMPageInitializers.brandManagement = function () {
+  const root = document.querySelector("#main-content");
+  if (!root || root.dataset.brandManagementInitialized === "true") return;
+  root.dataset.brandManagementInitialized = "true";
+
+  const form = root.querySelector("#brand-create-form");
+  const feedback = root.querySelector("#brand-feedback");
+  const list = root.querySelector("#brand-list");
+  const submit = root.querySelector("#brand-create-submit");
+  const refresh = root.querySelector("#brand-refresh");
+  const nameInput = root.querySelector("#brand-name");
+
+  const announce = (message, isError = false) => {
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.classList.toggle("is-error", Boolean(isError));
+  };
+  const token = () => window.SMMApi?.readSession()?.token || "";
+  const sessionRequired = () => {
+    announce("Your SMM session is missing or expired. Please sign in again.", true);
+    window.location.assign("login.html");
+  };
+  const setBusy = (button, busy, label) => {
+    if (!button) return;
+    if (busy) {
+      button.dataset.originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = label;
+    } else {
+      button.disabled = false;
+      if (button.dataset.originalText) {
+        button.textContent = button.dataset.originalText;
+        delete button.dataset.originalText;
+      }
+    }
+  };
+  const makeText = (tag, value, className) => {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  };
+  function renderBrands(brands) {
+    if (!list) return;
+    list.replaceChildren();
+    if (!brands.length) {
+      list.append(makeText("p", "No brands yet. Create your first brand using the form above.", "panel-muted"));
+      return;
+    }
+    brands.forEach((brand) => {
+      const card = document.createElement("article");
+      card.className = "brand-list-card";
+      card.append(makeText("h3", brand.brand_name || "Untitled brand"));
+      if (brand.description) card.append(makeText("p", brand.description));
+      if (brand.website_url) {
+        const line = document.createElement("p");
+        const link = document.createElement("a");
+        link.href = brand.website_url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = brand.website_url;
+        line.append(link);
+        card.append(line);
+      }
+      const meta = document.createElement("div");
+      meta.className = "brand-list-meta";
+      meta.append(makeText("span", "Status: " + (brand.status || "active")));
+      meta.append(makeText("span", "Timezone: " + (brand.timezone || "Asia/Kolkata")));
+      card.append(meta);
+      list.append(card);
+    });
+  }
+  async function loadBrands() {
+    const sessionToken = token();
+    if (!sessionToken) return sessionRequired();
+    if (list) list.replaceChildren(makeText("p", "Loading your brands…", "panel-muted"));
+    const result = await window.SMMApi.listBrands(sessionToken);
+    if (!result?.ok) {
+      if (result?.code === "SESSION_INVALID" || result?.code === "SESSION_MISSING") return sessionRequired();
+      announce(result?.message || result?.code || "Could not load brands. Please retry.", true);
+      if (list) list.replaceChildren(makeText("p", "Brands could not be loaded.", "panel-muted"));
+      return;
+    }
+    const brands = Array.isArray(result.brands) ? result.brands : [];
+    renderBrands(brands);
+    announce(brands.length + (brands.length === 1 ? " brand loaded." : " brands loaded."));
+  }
+  if (!window.SMMApi) {
+    announce("The SMM API client did not load. Refresh this page.", true);
+    return;
+  }
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const sessionToken = token();
+    if (!sessionToken) return sessionRequired();
+    const data = new FormData(form);
+    const brand = {
+      brand_name: String(data.get("brand_name") || "").trim(),
+      description: String(data.get("description") || "").trim(),
+      website_url: String(data.get("website_url") || "").trim(),
+      timezone: "Asia/Kolkata"
+    };
+    if (brand.brand_name.length < 2) {
+      announce("Brand name must contain at least 2 characters.", true);
+      nameInput?.focus();
+      return;
+    }
+    setBusy(submit, true, "Saving brand…");
+    try {
+      const result = await window.SMMApi.createBrand(sessionToken, brand);
+      if (!result?.ok) {
+        if (result?.code === "SESSION_INVALID" || result?.code === "SESSION_MISSING") return sessionRequired();
+        const messages = {
+          INVALID_BRAND: "Check the brand name, website URL and description.",
+          USER_RESOURCES_NOT_READY: "Your operational workspace is not ready yet.",
+          TRY_AGAIN: "The workspace is busy. Please retry."
+        };
+        announce(messages[result?.code] || result?.message || result?.code || "Brand could not be created.", true);
+        return;
+      }
+      form.reset();
+      announce("Brand created and saved successfully.");
+      await loadBrands();
+      nameInput?.focus();
+    } catch (error) {
+      announce("Could not reach the TEST backend. Your form data is still here; please retry.", true);
+    } finally {
+      setBusy(submit, false);
+    }
+  });
+  refresh?.addEventListener("click", async () => {
+    setBusy(refresh, true, "Refreshing…");
+    try { await loadBrands(); }
+    catch (error) { announce("Could not reach the TEST backend. Please retry.", true); }
+    finally { setBusy(refresh, false); }
+  });
+  loadBrands().catch(() => announce("Could not reach the TEST backend. Please retry.", true));
+};
+document.addEventListener("DOMContentLoaded", window.SMMPageInitializers.brandManagement);
