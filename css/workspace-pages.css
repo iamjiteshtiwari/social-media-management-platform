@@ -157,3 +157,20 @@
 :root[data-theme="dark"] .status-pill--green { border-color: #245a43; background: #143628; color: #8de0b5; }
 :root[data-theme="dark"] .status-pill--red { border-color: #71383c; background: #3a2027; color: #ffb4bd; }
 :root[data-theme="dark"] .status-pill--blue { border-color: #29496f; background: #142a45; color: #c9defb; }
+
+
+/* Functional brand management form and saved brand cards. */
+.brand-create-form { display:grid; gap:var(--space-3); }
+.brand-form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
+.brand-field { display:grid; gap:.4rem; min-width:0; }
+.brand-field--full { grid-column:1 / -1; }
+.brand-field label { color:var(--color-text); font-size:var(--font-size-small); font-weight:700; }
+.brand-field input,.brand-field textarea { width:100%; min-height:2.65rem; padding:.65rem .75rem; border:1px solid var(--color-border); border-radius:var(--radius-small); background:#fff; color:var(--color-text); font:inherit; }
+.brand-field textarea { min-height:6rem; resize:vertical; }
+.brand-list { display:grid; gap:var(--space-3); }
+.brand-list-card { padding:var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-medium); background:var(--color-page); }
+.brand-list-card h3 { margin:0 0 .35rem; font-size:1.05rem; }
+.brand-list-card p { margin:.25rem 0; color:var(--color-text-muted); font-size:var(--font-size-small); overflow-wrap:anywhere; }
+.brand-list-card a { color:var(--color-primary); }
+.brand-list-meta { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.65rem; color:var(--color-text-subtle); font-size:.75rem; }
+@media(max-width:600px) { .brand-form-grid { grid-template-columns:1fr; } .brand-field--full { grid-column:auto; } }
