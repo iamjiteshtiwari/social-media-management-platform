@@ -112,7 +112,7 @@ window.SMMPageInitializers.postEditor = function () {
     }
   }
 
-  root.querySelector('[data-preview-action="Schedule post"]')?.addEventListener("click", () => {
+  root.querySelector("#post-schedule-check")?.addEventListener("click", () => {
     if (!brand?.value) {
       announce("Choose a real workspace brand before checking a schedule.", true);
       brand?.focus();
