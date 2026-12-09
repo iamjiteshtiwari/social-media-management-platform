@@ -165,9 +165,60 @@ document.addEventListener("DOMContentLoaded", () => {
       if (event.key === "Escape" && !accountPopover.hidden) closeAccountPopover(true);
     });
 
-    accountPopover.querySelectorAll("a").forEach((link) => {
-      link.addEventListener("click", () => closeAccountPopover());
-    });
+    const renderAccountOptions = (signedIn) => {
+      accountPopover.replaceChildren();
+      const heading = document.createElement("p");
+      heading.className = "account-popover__heading";
+      heading.textContent = signedIn ? "Your account" : "Your account";
+      accountPopover.append(heading);
+      const addLink = (href, icon, title, description, action) => {
+        const link = document.createElement("a");
+        link.href = href;
+        if (action) link.setAttribute("data-smm-logout", "");
+        const iconNode = document.createElement("span");
+        iconNode.className = "account-popover__icon";
+        iconNode.setAttribute("aria-hidden", "true");
+        iconNode.textContent = icon;
+        const textNode = document.createElement("span");
+        const strong = document.createElement("strong");
+        strong.textContent = title;
+        const small = document.createElement("small");
+        small.textContent = description;
+        textNode.append(strong, small);
+        link.append(iconNode, textNode);
+        accountPopover.append(link);
+        if (action) link.addEventListener("click", async (event) => {
+          event.preventDefault();
+          link.setAttribute("aria-disabled", "true");
+          small.textContent = "Signing out…";
+          try { await window.SMMApi?.logout(); }
+          finally { window.location.assign("login.html"); }
+        });
+        else link.addEventListener("click", () => closeAccountPopover());
+      };
+      if (signedIn) {
+        addLink("account-settings.html", "⚙", "Account settings", "Manage account preferences");
+        addLink("login.html", "↪", "Sign out", "End your current session", true);
+      } else {
+        addLink("login.html", "↪", "Sign in", "Access your workspace");
+        addLink("register.html", "＋", "Create account", "Set up your workspace");
+      }
+    };
+
+    const localSession = window.SMMApi?.readSession?.();
+    if (localSession) {
+      renderAccountOptions(true);
+      window.SMMApi.getSession().then((result) => {
+        if (!result?.ok && ["SESSION_INVALID", "SESSION_MISSING"].includes(result?.code)) {
+          renderAccountOptions(false);
+        }
+      }).catch(() => {
+        // A transient verification failure must not mislabel a locally
+        // authenticated user as signed out.
+      });
+    } else {
+      renderAccountOptions(false);
+    }
   }
 
   const destinationModal = document.querySelector("#destination-choice");
