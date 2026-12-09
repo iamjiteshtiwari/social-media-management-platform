@@ -13,6 +13,7 @@
   const pageScriptInitializers = {
     "dashboard-ui.js": "dashboard",
     "workspace-demo-ui.js": "workspaceDemo",
+    "meta-accounts-ui.js": "metaAccounts",
     "post-editor-ui.js": "postEditor"
   };
   const loadedScripts = new Set([...document.scripts].map((script) => {
