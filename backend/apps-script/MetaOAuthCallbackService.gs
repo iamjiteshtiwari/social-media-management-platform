@@ -87,7 +87,7 @@ function getMetaOAuthCallbackConfiguration_() {
 
   if (!/^\d+$/.test(appId)) throw new Error("META_APP_ID_INVALID");
   if (appSecret.length < 16) throw new Error("META_APP_SECRET_INVALID");
-  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(redirectUri)) {
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec\?action=metaCallback$/.test(redirectUri)) {
     throw new Error("META_REDIRECT_URI_INVALID");
   }
 
