@@ -1,0 +1,77 @@
+
+/* Shared workspace design system — consistent page rhythm and controls. */
+:root {
+  --workspace-max: 78rem;
+  --workspace-shadow: 0 1px 2px rgb(16 42 67 / 4%), 0 8px 24px rgb(16 42 67 / 5%);
+}
+body { background: #f7f9fc; }
+.site-header { background: rgb(255 255 255 / 94%); backdrop-filter: blur(14px); }
+.header-inner { min-height: 4.1rem; }
+.workspace-nav { gap: .2rem; }
+.workspace-nav a {
+  min-height: 2.35rem; display: inline-flex; align-items: center;
+  padding: .45rem .65rem; border-radius: .55rem; color: var(--color-text-muted);
+  font-size: .82rem; font-weight: 650; text-decoration: none; white-space: nowrap;
+  transition: background .16s ease, color .16s ease;
+}
+.workspace-nav a:hover { background: var(--color-surface); color: var(--color-text); }
+.workspace-nav a[aria-current="page"] { background: var(--color-primary-soft); color: var(--color-primary-hover); }
+.header-create-link {
+  display:inline-flex; min-height:2.35rem; align-items:center; justify-content:center;
+  padding:.45rem .8rem; border:1px solid var(--color-primary); border-radius:.55rem;
+  background:var(--color-primary); color:#fff; font-size:.8rem; font-weight:750;
+  text-decoration:none; white-space:nowrap;
+}
+.header-create-link:hover { background:var(--color-primary-hover); color:#fff; }
+.account-icon-link,.theme-toggle { border-radius:.6rem; }
+.dashboard-main,.workspace-main,.page-main { width:min(calc(100% - 2rem),var(--workspace-max)); margin-inline:auto; }
+.dashboard-welcome,.workspace-page-heading,.workspace-heading { margin-bottom:1.5rem; }
+.dashboard-welcome h1,.workspace-page-heading h1,.workspace-heading h1 { letter-spacing:-.045em; }
+.dashboard-welcome p,.workspace-page-heading p,.workspace-heading p { color:var(--color-text-muted); }
+.panel-section,.dashboard-panel,.workspace-card,.metric-card {
+  border-color:#e2e8f0; border-radius:.85rem; box-shadow:var(--workspace-shadow);
+}
+.panel-section,.dashboard-panel,.workspace-card { background:#fff; }
+.panel-section { padding:1.35rem; }
+.panel-heading { margin-bottom:1rem; }
+.panel-heading h2,.dashboard-panel h2 { letter-spacing:-.02em; }
+.button-primary,.button-secondary,.button-link,.icon-button,.filter-tab {
+  min-height:2.55rem; border-radius:.55rem; font-weight:700;
+}
+.button-primary { box-shadow:0 1px 2px rgb(37 99 235 / 16%); }
+button:disabled,[aria-disabled="true"] { cursor:not-allowed; opacity:.58; }
+input,select,textarea { accent-color:var(--color-primary); }
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible {
+  outline:3px solid rgb(37 99 235 / 22%); outline-offset:2px;
+}
+.preview-action-feedback { line-height:1.5; }
+.is-error,.preview-action-feedback.is-error { border-color:#fecaca; background:#fff7f7; color:#991b1b; }
+.status-pill,.panel-tag { line-height:1.35; }
+.table-scroll { border:1px solid var(--color-border); border-radius:.65rem; }
+.data-table th { position:sticky; top:0; z-index:1; }
+.workspace-empty,.empty-state { min-height:12rem; }
+footer { margin-top:2.5rem; }
+@media(max-width:1100px) {
+  .header-inner { flex-wrap:wrap; padding-block:.5rem; }
+  .workspace-nav { order:4; width:100%; overflow-x:auto; padding:.15rem 0 .3rem; scrollbar-width:thin; }
+  .header-create-link { margin-left:auto; }
+}
+@media(max-width:760px) {
+  .dashboard-main,.workspace-main,.page-main { width:min(calc(100% - 1.25rem),var(--workspace-max)); }
+  .header-inner { gap:.45rem; }
+  .workspace-nav { display:none; }
+  .workspace-nav.is-open { display:flex; flex-direction:column; align-items:stretch; max-height:65vh; overflow:auto; padding:.5rem; border:1px solid var(--color-border); border-radius:.75rem; background:#fff; }
+  .workspace-nav a { width:100%; }
+  .header-create-link { min-height:2.2rem; padding:.35rem .6rem; font-size:.75rem; }
+  .panel-section { padding:1rem; }
+}
+:root[data-theme="dark"] body { background:#0b1220; }
+:root[data-theme="dark"] .site-header { background:rgb(15 23 42 / 94%); }
+:root[data-theme="dark"] .panel-section,
+:root[data-theme="dark"] .dashboard-panel,
+:root[data-theme="dark"] .workspace-card,
+:root[data-theme="dark"] .metric-card { background:var(--color-surface); border-color:var(--color-border); }
+:root[data-theme="dark"] .workspace-nav.is-open { background:var(--color-surface); }
+:root[data-theme="dark"] .header-create-link { color:#fff; }
+:root[data-theme="dark"] .is-error,
+:root[data-theme="dark"] .preview-action-feedback.is-error { border-color:#7f1d1d; background:#2b151b; color:#fecaca; }
