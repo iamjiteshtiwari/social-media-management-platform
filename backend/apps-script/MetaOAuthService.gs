@@ -27,6 +27,10 @@ function startMetaOAuth_(sessionToken) {
     AppConfig.PROPERTY.META_REDIRECT_URI
   );
 
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec\?action=metaCallback$/.test(redirectUri)) {
+    throw new Error("INVALID_PRIVATE_CONFIGURATION:META_REDIRECT_URI");
+  }
+
   const sessionId = String(context.session_id || "").trim();
 
   if (!sessionId) {
