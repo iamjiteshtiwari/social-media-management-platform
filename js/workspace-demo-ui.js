@@ -10,6 +10,7 @@ window.SMMPageInitializers.workspaceDemo = function () {
   const queueTabs = [...document.querySelectorAll("[data-queue-filter]")];
   const queueSearch = document.querySelector("#queue-search");
   const queueEmpty = document.querySelector("#queue-empty");
+  const queueResultsCount = document.querySelector("#queue-results-count");
   const filterQueue = () => {
     const active = document.querySelector("[data-queue-filter].is-active")?.dataset.queueFilter || "all";
     const term = (queueSearch?.value || "").trim().toLowerCase();
@@ -21,6 +22,10 @@ window.SMMPageInitializers.workspaceDemo = function () {
       if (!row.hidden) visible += 1;
     });
     if (queueEmpty) queueEmpty.hidden = visible > 0;
+    if (queueResultsCount) {
+      const suffix = visible === 1 ? "sample post shown" : "sample posts shown";
+      queueResultsCount.textContent = visible + " " + suffix;
+    }
   };
   queueTabs.forEach((tab) => tab.addEventListener("click", () => {
     queueTabs.forEach((item) => { const active = item === tab; item.classList.toggle("is-active", active); item.setAttribute("aria-pressed", String(active)); });
