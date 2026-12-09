@@ -41,7 +41,11 @@ function connectMetaPage_(sessionToken, brandId, pageId) {
   const page = pendingPages.filter(function (item) {
     return String(item.page_id || "") === selectedPageId;
   })[0];
-  if (!page || !page.token_reference || !getMetaProviderToken_(page.token_reference)) {
+  const pageTokenRecord = page && page.token_reference
+    ? getMetaProviderToken_(page.token_reference) : null;
+  if (!page || !pageTokenRecord ||
+      String(pageTokenRecord.owner_user_id || "") !== userId ||
+      String(pageTokenRecord.asset_type || "") !== "facebook_page") {
     return { ok: false, code: "META_PAGE_NOT_AVAILABLE" };
   }
 
@@ -71,7 +75,7 @@ function connectMetaPage_(sessionToken, brandId, pageId) {
     });
 
     const now = new Date().toISOString();
-    const tokenRecord = getMetaProviderToken_(page.token_reference);
+    const tokenRecord = pageTokenRecord;
     const fields = {
       user_id: userId,
       brand_id: selectedBrandId,
