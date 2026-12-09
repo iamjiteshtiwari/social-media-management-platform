@@ -147,6 +147,40 @@ document.addEventListener("DOMContentLoaded", () => {
       accountButton.setAttribute("aria-expanded", "true");
     };
 
+    let accountHoverTimer = null;
+    const scheduleAccountClose = () => {
+      window.clearTimeout(accountHoverTimer);
+      accountHoverTimer = window.setTimeout(() => {
+        if (!accountButton.matches(":hover") && !accountPopover.matches(":hover") &&
+            !accountButton.contains(document.activeElement) && !accountPopover.contains(document.activeElement)) {
+          closeAccountPopover();
+        }
+      }, 180);
+    };
+    const keepAccountOpen = () => {
+      window.clearTimeout(accountHoverTimer);
+      openAccountPopover();
+    };
+    accountButton.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch") keepAccountOpen();
+    });
+    accountButton.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "touch") scheduleAccountClose();
+    });
+    accountPopover.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "touch") window.clearTimeout(accountHoverTimer);
+    });
+    accountPopover.addEventListener("pointerleave", (event) => {
+      if (event.pointerType !== "touch") scheduleAccountClose();
+    });
+    accountButton.addEventListener("focus", keepAccountOpen);
+    accountButton.addEventListener("blur", (event) => {
+      if (!accountPopover.contains(event.relatedTarget)) scheduleAccountClose();
+    });
+    accountPopover.addEventListener("focusout", (event) => {
+      if (!accountPopover.contains(event.relatedTarget) && event.relatedTarget !== accountButton) scheduleAccountClose();
+    });
+
     accountButton.addEventListener("click", (event) => {
       event.preventDefault();
       const shouldOpen = accountPopover.hidden;
