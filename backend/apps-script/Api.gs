@@ -170,6 +170,24 @@ function doPost(e) {
       );
     }
 
+    // LIST FACEBOOK PAGES DISCOVERED DURING META OAUTH
+    if (action === "listMetaPendingPages") {
+      return jsonResponse_(
+        listMetaPendingPages_(String(payload.sessionToken || ""))
+      );
+    }
+
+    // CONNECT A SELECTED FACEBOOK PAGE TO A USER BRAND
+    if (action === "connectMetaPage") {
+      return jsonResponse_(
+        connectMetaPage_(
+          String(payload.sessionToken || ""),
+          String(payload.brandId || ""),
+          String(payload.pageId || "")
+        )
+      );
+    }
+
     // ACCOUNT ADMINISTRATION NOT ENABLED THROUGH THIS ROUTER
     if (
       action === "deleteOwnAccount" ||
