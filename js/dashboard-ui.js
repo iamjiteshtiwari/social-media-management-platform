@@ -244,17 +244,18 @@ window.SMMPageInitializers.dashboard = async function () {
     const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+    const today = new Date();
     const html = [];
     for (let i = 0; i < cellCount; i += 1) {
       const date = new Date(year, month, i - firstWeekday + 1);
       const inMonth = date.getMonth() === month;
       const day = date.getDate();
-      const event = inMonth && year === 2026 && month === 9 && day === 8
-        ? '<small class="calendar-event">Draft preview</small>'
-        : inMonth && year === 2026 && month === 9 && day === 15
-          ? '<small class="calendar-event calendar-event--blue">Planned post</small>'
-          : "";
-      html.push('<div class="calendar-cell' + (inMonth ? '' : ' is-muted') + '"><span>' + day + '</span>' + event + '</div>');
+      const isToday = inMonth && date.getFullYear() === today.getFullYear() &&
+        date.getMonth() === today.getMonth() && day === today.getDate();
+      const classes = ["calendar-cell", inMonth ? "" : "is-muted", isToday ? "is-today" : ""].filter(Boolean).join(" ");
+      html.push('<div class="' + classes + '"' +
+        (inMonth ? ' data-date="' + year + '-' + String(month + 1).padStart(2, "0") + '-' + String(day).padStart(2, "0") + '"' : '') +
+        (isToday ? ' aria-current="date"' : '') + '><span>' + day + '</span></div>');
     }
     calendarCells.innerHTML = html.join("");
   };
