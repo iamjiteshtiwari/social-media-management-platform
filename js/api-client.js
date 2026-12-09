@@ -58,8 +58,11 @@
     const session = readSession();
     if (!session) return { ok: false, code: "SESSION_MISSING" };
     const result = await request("getSession", { sessionToken: session.token });
-    if (!result.ok) clearSession();
-    else {
+    // Only a definitive server-side invalid-session response should clear
+    // the browser credential. Temporary API failures must preserve it.
+    if (!result.ok && result.code === "SESSION_INVALID") {
+      clearSession();
+    } else if (result.ok) {
       session.expires_at = result.expires_at || session.expires_at;
       session.user = result.user || session.user;
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
