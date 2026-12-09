@@ -93,6 +93,7 @@ function connectMetaPage_(sessionToken, brandId, pageId) {
         return { ok: false, code: "META_PAGE_ALREADY_CONNECTED_TO_ANOTHER_BRAND" };
       }
       updateSheetRowFields_(connections, existing.rowNumber, fields);
+      removeMetaPendingPage_(userId, selectedPageId);
       return {
         ok: true,
         code: "META_PAGE_CONNECTION_REFRESHED",
