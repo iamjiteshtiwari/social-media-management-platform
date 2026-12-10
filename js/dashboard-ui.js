@@ -88,6 +88,14 @@ window.SMMPageInitializers.dashboard = async function () {
       const brandResult = await window.SMMApi.listBrands(activeSession.token);
       if (brandResult?.ok && Array.isArray(brandResult.brands)) {
         const brands = brandResult.brands;
+        const calendarBrand = mainContent?.querySelector("#calendar-brand");
+        if (calendarBrand) {
+          calendarBrand.replaceChildren(new Option("All brands", ""));
+          brands.forEach((brand) => {
+            if (!brand?.brand_id || !brand?.brand_name) return;
+            calendarBrand.add(new Option(brand.brand_name, String(brand.brand_id)));
+          });
+        }
         if (dashboardMetrics[0]) {
           const value = dashboardMetrics[0].querySelector("strong");
           const foot = dashboardMetrics[0].querySelector(".metric-foot");
@@ -234,41 +242,69 @@ window.SMMPageInitializers.dashboard = async function () {
 
   const monthHeading = document.querySelector("#calendar-month");
   const calendarCells = document.querySelector("#calendar-cells");
+  const calendarCard = document.querySelector(".calendar-card");
   const now = new Date();
-  let displayedMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const renderMonth = () => {
+  let displayedDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let calendarView = "month";
+  const dateKey = (date) => date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+  const startOfWeek = (date) => {
+    const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    return start;
+  };
+  const renderCalendar = () => {
     if (!monthHeading || !calendarCells) return;
-    monthHeading.textContent = displayedMonth.toLocaleDateString("en-IN", {month:"long", year:"numeric"});
-    const year = displayedMonth.getFullYear();
-    const month = displayedMonth.getMonth();
-    const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
     const today = new Date();
+    let firstDate;
+    let count;
+    if (calendarView === "week") {
+      firstDate = startOfWeek(displayedDate);
+      count = 7;
+      const lastDate = new Date(firstDate);
+      lastDate.setDate(lastDate.getDate() + 6);
+      monthHeading.textContent = firstDate.toLocaleDateString("en-IN", {day:"numeric", month:"short"}) + " – " + lastDate.toLocaleDateString("en-IN", {day:"numeric", month:"short", year:"numeric"});
+    } else {
+      const year = displayedDate.getFullYear();
+      const month = displayedDate.getMonth();
+      firstDate = new Date(year, month, 1);
+      firstDate.setDate(firstDate.getDate() - ((firstDate.getDay() + 6) % 7));
+      count = Math.ceil((((new Date(year, month + 1, 0).getDate()) + ((new Date(year, month, 1).getDay() + 6) % 7)) / 7)) * 7;
+      monthHeading.textContent = displayedDate.toLocaleDateString("en-IN", {month:"long", year:"numeric"});
+    }
     const html = [];
-    for (let i = 0; i < cellCount; i += 1) {
-      const date = new Date(year, month, i - firstWeekday + 1);
-      const inMonth = date.getMonth() === month;
-      const day = date.getDate();
-      const isToday = inMonth && date.getFullYear() === today.getFullYear() &&
-        date.getMonth() === today.getMonth() && day === today.getDate();
-      const classes = ["calendar-cell", inMonth ? "" : "is-muted", isToday ? "is-today" : ""].filter(Boolean).join(" ");
-      html.push('<div class="' + classes + '"' +
-        (inMonth ? ' data-date="' + year + '-' + String(month + 1).padStart(2, "0") + '-' + String(day).padStart(2, "0") + '"' : '') +
-        (isToday ? ' aria-current="date"' : '') + '><span>' + day + '</span></div>');
+    for (let i = 0; i < count; i += 1) {
+      const date = new Date(firstDate);
+      date.setDate(firstDate.getDate() + i);
+      const inMonth = date.getMonth() === displayedDate.getMonth();
+      const isToday = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
+      const classes = ["calendar-cell", calendarView === "month" && !inMonth ? "is-muted" : "", isToday ? "is-today" : ""].filter(Boolean).join(" ");
+      const key = dateKey(date);
+      const label = date.toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+      html.push('<a class="' + classes + '" data-date="' + key + '" href="post-editor.html?date=' + key + '" aria-label="Create a post on ' + label + '"' + (isToday ? ' aria-current="date"' : '') + '><span>' + date.getDate() + '</span><small>＋ Create</small></a>');
     }
     calendarCells.innerHTML = html.join("");
+    calendarCells.classList.toggle("is-week-view", calendarView === "week");
+    document.querySelectorAll("[data-calendar-view-toggle]").forEach((button) => {
+      const active = button.dataset.calendarViewToggle === calendarView;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    if (calendarCard) calendarCard.dataset.view = calendarView;
   };
-  renderMonth();
+  renderCalendar();
+  document.querySelectorAll("[data-calendar-view-toggle]").forEach((button) => button.addEventListener("click", () => {
+    calendarView = button.dataset.calendarViewToggle === "week" ? "week" : "month";
+    renderCalendar();
+  }));
   document.querySelectorAll("[data-calendar-shift]").forEach((button) => button.addEventListener("click", () => {
-    displayedMonth = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth() + Number(button.dataset.calendarShift), 1);
-    renderMonth();
+    if (calendarView === "week") displayedDate.setDate(displayedDate.getDate() + (Number(button.dataset.calendarShift) * 7));
+    else displayedDate = new Date(displayedDate.getFullYear(), displayedDate.getMonth() + Number(button.dataset.calendarShift), 1);
+    renderCalendar();
   }));
   const todayButton = document.querySelector("[data-calendar-today]");
   if (todayButton) todayButton.addEventListener("click", () => {
-    displayedMonth = new Date();
-    renderMonth();
-    announce("Calendar moved to the current month. Any visible entries are illustrative sample content.");
+    displayedDate = new Date();
+    renderCalendar();
   });
   const search = document.querySelector("#media-search");
   const mediaType = document.querySelector("#media-type");
