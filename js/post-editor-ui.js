@@ -17,7 +17,7 @@ window.SMMPageInitializers.postEditor = function () {
   let mediaPreviewUrl = "";
   if (schedule) {
     const requestedDate = new URLSearchParams(window.location.search).get("date");
-    if (requestedDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(requestedDate)) schedule.value = requestedDate + "T09:00";
+    if (requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) schedule.value = requestedDate + "T09:00";
   }
   mediaInput?.addEventListener("change", () => {
     if (!mediaPreview) return;
