@@ -9,6 +9,12 @@
     "publishing-queue.html", "analytics.html", "notifications.html",
     "admin-approvals.html"
   ]);
+  const legacyRedirects = new Map([
+    ["social-accounts.html", "brand-management.html"],
+    ["publishing-queue.html", "dashboard.html"],
+    ["media-library.html", "content-planner.html"],
+    ["post-editor.html", "content-planner.html#calendar-post-composer"]
+  ]);
   const rootMain = () => document.querySelector("#main-content");
   const pageScriptInitializers = {
     "dashboard-ui.js": "dashboard",
@@ -91,6 +97,8 @@
 
   async function navigate(rawUrl, options = {}) {
     const url = new URL(rawUrl, location.href);
+    const legacyTarget = legacyRedirects.get(pageName(url));
+    if (legacyTarget) { location.href = new URL(legacyTarget, url.href).href; return; }
     if (!allowedPages.has(pageName(url))) { location.href = url.href; return; }
     const id = ++navigationId;
     const currentMain = rootMain();
@@ -132,6 +140,9 @@
       location.href = url.href;
     }
   }
+
+  const initialLegacyTarget = legacyRedirects.get(pageName(new URL(location.href)));
+  if (initialLegacyTarget) location.replace(new URL(initialLegacyTarget, location.href).href);
 
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
