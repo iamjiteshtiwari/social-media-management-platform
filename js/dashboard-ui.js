@@ -292,6 +292,10 @@ window.SMMPageInitializers.dashboard = async function () {
     if (calendarCard) calendarCard.dataset.view = calendarView;
   };
   renderCalendar();
+  if (window.location.hash === "#calendar-post-composer") {
+    const composer = document.querySelector("#calendar-post-composer");
+    if (composer) { composer.hidden = false; window.setTimeout(() => composer.scrollIntoView({ behavior: "smooth", block: "start" }), 0); }
+  }
   calendarCells?.addEventListener("click", (event) => {
     const dateLink = event.target.closest("[data-calendar-date]");
     if (!dateLink) return;
