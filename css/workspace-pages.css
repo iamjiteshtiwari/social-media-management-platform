@@ -226,3 +226,9 @@
   .calendar-card[data-view="week"] .calendar-cell { min-height:6.5rem; }
   .calendar-cell small { font-size:.52rem; }
 }
+
+.brand-social-area { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.35rem 1rem; margin-top:var(--space-3); padding-top:var(--space-3); border-top:1px solid var(--color-border); }
+.brand-social-area strong { color:var(--color-text); font-size:var(--font-size-small); }
+.brand-social-area p { grid-column:1; margin:0; color:var(--color-text-muted); font-size:.75rem; }
+.brand-social-area button { grid-column:2; grid-row:1 / span 2; }
+@media(max-width:520px) { .brand-social-area { grid-template-columns:1fr; }.brand-social-area button { grid-column:1; grid-row:auto; justify-self:start; } }
