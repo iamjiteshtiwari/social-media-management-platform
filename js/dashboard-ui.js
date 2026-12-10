@@ -280,7 +280,7 @@ window.SMMPageInitializers.dashboard = async function () {
       const classes = ["calendar-cell", calendarView === "month" && !inMonth ? "is-muted" : "", isToday ? "is-today" : ""].filter(Boolean).join(" ");
       const key = dateKey(date);
       const label = date.toLocaleDateString("en-IN", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
-      html.push('<a class="' + classes + '" data-date="' + key + '" href="post-editor.html?date=' + key + '" aria-label="Create a post on ' + label + '"' + (isToday ? ' aria-current="date"' : '') + '><span>' + date.getDate() + '</span><small>＋ Create</small></a>');
+      html.push('<a class="' + classes + '" data-date="' + key + '" href="#calendar-post-composer" data-calendar-date="' + key + '" aria-label="Create a post on ' + label + '"' + (isToday ? ' aria-current="date"' : '') + '><span>' + date.getDate() + '</span><small>＋ Create</small></a>');
     }
     calendarCells.innerHTML = html.join("");
     calendarCells.classList.toggle("is-week-view", calendarView === "week");
@@ -292,6 +292,31 @@ window.SMMPageInitializers.dashboard = async function () {
     if (calendarCard) calendarCard.dataset.view = calendarView;
   };
   renderCalendar();
+  calendarCells?.addEventListener("click", (event) => {
+    const dateLink = event.target.closest("[data-calendar-date]");
+    if (!dateLink) return;
+    event.preventDefault();
+    const composer = document.querySelector("#calendar-post-composer");
+    const schedule = document.querySelector("#post-schedule");
+    if (schedule) schedule.value = dateLink.dataset.calendarDate + "T09:00";
+    if (composer) {
+      composer.hidden = false;
+      composer.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.querySelector("#post-caption")?.focus({ preventScroll: true });
+    }
+  });
+  document.querySelectorAll("[data-open-calendar-composer]").forEach((button) => button.addEventListener("click", () => {
+    const composer = document.querySelector("#calendar-post-composer");
+    if (composer) {
+      composer.hidden = false;
+      composer.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.querySelector("#post-caption")?.focus({ preventScroll: true });
+    }
+  }));
+  document.querySelector("[data-close-calendar-composer]")?.addEventListener("click", () => {
+    const composer = document.querySelector("#calendar-post-composer");
+    if (composer) composer.hidden = true;
+  });
   document.querySelectorAll("[data-calendar-view-toggle]").forEach((button) => button.addEventListener("click", () => {
     calendarView = button.dataset.calendarViewToggle === "week" ? "week" : "month";
     renderCalendar();
