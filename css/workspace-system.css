@@ -96,3 +96,11 @@ html.smm-auth-check::after {
 
 /* Keep the shared footer at the bottom on short workspace pages. */
 body > footer { margin-top: auto; }
+
+
+/* Simplified workspace navigation: account connections live under Brands,
+   queue lives on Dashboard, and media selection lives in the post composer. */
+.workspace-nav a[href="social-accounts.html"],
+.workspace-nav a[href="publishing-queue.html"],
+.workspace-nav a[href="media-library.html"] { display:none !important; }
+.header-create-link { display:none !important; }
