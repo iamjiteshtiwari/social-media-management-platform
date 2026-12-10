@@ -87,6 +87,23 @@ window.SMMPageInitializers.brandManagement = function () {
       meta.append(makeText("span", "Status: " + (brand.status || "active")));
       meta.append(makeText("span", "Timezone: " + (brand.timezone || "Asia/Kolkata")));
       card.append(meta);
+      const socialArea = document.createElement("div");
+      socialArea.className = "brand-social-area";
+      const socialHeading = makeText("strong", "Social accounts");
+      const socialNote = makeText("p", "Connect Facebook Pages and manage this brand's channels here.");
+      const connect = document.createElement("button");
+      connect.type = "button";
+      connect.className = "button-secondary";
+      connect.textContent = "＋ Connect account";
+      connect.addEventListener("click", () => {
+        const brandSelect = root.querySelector("#meta-brand-select");
+        const connectionSection = root.querySelector("#brand-social-connect-title")?.closest(".panel-section");
+        if (brandSelect && brand.brand_id) brandSelect.value = String(brand.brand_id);
+        connectionSection?.scrollIntoView({ behavior: "smooth", block: "start" });
+        root.querySelector("[data-meta-connect-start]")?.focus({ preventScroll: true });
+      });
+      socialArea.append(socialHeading, socialNote, connect);
+      card.append(socialArea);
       list.append(card);
     });
   }
