@@ -10,6 +10,7 @@
   <script src="js/workspace-auth-guard.js" defer></script>
   <script src="js/dashboard-ui.js" defer></script>
   <script src="js/brand-management-ui.js" defer></script>
+  <script src="js/meta-accounts-ui.js" defer></script>
   <script src="js/router.js" defer></script></head>
 <body class="dashboard-page"><a class="skip-link" href="#main-content">Skip to content</a><header class="site-header"><div class="container header-inner"><button class="menu-toggle" type="button" aria-label="Open workspace menu" aria-expanded="false" aria-controls="workspace-navigation"><span class="menu-toggle__icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-toggle__label">Menu</span></button><a class="site-brand" href="dashboard.html" aria-label="Workspace dashboard"><span class="site-brand__code" aria-hidden="true">&lt;/&gt;</span><span class="site-brand__text"><span class="site-brand__prefix">iam</span><span class="site-brand__name">jitesh</span><span class="site-brand__suffix">tiwari</span></span></a><nav class="workspace-nav" id="workspace-navigation" aria-label="Workspace navigation"><a href="dashboard.html">Dashboard</a><a href="brand-management.html" aria-current="page">Brands</a><a href="social-accounts.html">Social accounts</a><a href="content-planner.html">Calendar</a><a href="publishing-queue.html">Publishing queue</a><a href="media-library.html">Media library</a><a href="analytics.html">Analytics</a><a href="notifications.html">Notifications</a></nav><a class="header-create-link" href="post-editor.html">+ Create post</a>
     <div class="header-actions"><a class="account-icon-link" href="#account-options" aria-label="Open account options" title="Account options" aria-haspopup="true" aria-expanded="false" aria-controls="account-options"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.25"></circle><path d="M5.5 19.25c.7-3.15 3.2-5 6.5-5s5.8 1.85 6.5 5"></path></svg></a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme" title="Switch theme" aria-pressed="false"><svg class="theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.6 8.6 0 1 0 20.5 14.2Z"></path></svg><svg class="theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path></svg></button></div></div></header>
@@ -40,6 +41,22 @@
   <section class="panel-section" aria-labelledby="brand-list-title">
     <div class="panel-heading"><div><p class="eyebrow">Your workspace</p><h2 id="brand-list-title">Your brands</h2></div><button class="button-secondary" id="brand-refresh" type="button">Refresh</button></div>
     <div id="brand-list" class="brand-list" aria-live="polite"><p class="panel-muted">Loading your brands…</p></div>
+  </section>
+
+  <section class="panel-section" aria-labelledby="brand-social-connect-title">
+    <div class="panel-heading"><div><p class="eyebrow">Brand channels</p><h2 id="brand-social-connect-title">Connect a social account</h2></div><span class="panel-tag">Facebook TEST flow</span></div>
+    <p>Choose a brand, authorize Facebook, then assign one of its Pages to that brand. Connected account management stays within Brands.</p>
+    <div class="form-actions">
+      <button class="button-primary" type="button" data-meta-connect-start>Connect Facebook</button>
+    </div>
+    <div class="form-row"><label for="meta-brand-select">Brand</label><select id="meta-brand-select"><option value="">Loading your brands…</option></select></div>
+    <div class="form-row"><label for="meta-page-select">Facebook Page</label><select id="meta-page-select"><option value="">Connect Facebook to load Pages</option></select></div>
+    <div class="form-actions">
+      <button class="button-secondary" type="button" data-meta-refresh-pages>Refresh Pages</button>
+      <button class="button-primary" type="button" data-meta-connect-page disabled>Connect selected Page to brand</button>
+    </div>
+    <p class="preview-action-feedback" id="meta-connection-feedback" role="status" aria-live="polite"></p>
+    <p class="panel-muted">Instagram and other networks will appear here when their OAuth and connection APIs are enabled. The current working connection flow is Facebook Pages on the TEST backend.</p>
   </section>
 </main><footer class="site-footer"><div class="container footer-bottom"><p class="copyright"><strong><em>© <span data-current-year>2026</span> Jitesh Tiwari</em></strong></p><nav class="footer-links" aria-label="Footer links"><a href="https://iamjiteshtiwari.in/contact/">Contact</a><a href="https://iamjiteshtiwari.in/">Main website</a></nav></div></footer>  <div class="destination-modal" id="destination-choice" hidden>
     <div class="destination-modal__backdrop" data-destination-close></div>
