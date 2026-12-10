@@ -98,7 +98,7 @@ window.SMMPageInitializers.brandManagement = function () {
       connect.addEventListener("click", () => {
         const brandSelect = root.querySelector("#meta-brand-select");
         const connectionSection = root.querySelector("#brand-social-connect-title")?.closest(".panel-section");
-        if (brandSelect && brand.brand_id) brandSelect.value = String(brand.brand_id);
+        if (brandSelect && brand.brand_id) { brandSelect.value = String(brand.brand_id); brandSelect.dispatchEvent(new Event("change", { bubbles: true })); }
         connectionSection?.scrollIntoView({ behavior: "smooth", block: "start" });
         root.querySelector("[data-meta-connect-start]")?.focus({ preventScroll: true });
       });
