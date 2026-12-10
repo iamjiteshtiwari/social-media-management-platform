@@ -12,6 +12,44 @@ window.SMMPageInitializers.postEditor = function () {
   const platform = root.querySelector("#post-platform");
   const hashtags = root.querySelector("#post-hashtags");
   const schedule = root.querySelector("#post-schedule");
+  const mediaInput = root.querySelector("#post-media");
+  const mediaPreview = root.querySelector("#post-media-preview");
+  let mediaPreviewUrl = "";
+  if (schedule) {
+    const requestedDate = new URLSearchParams(window.location.search).get("date");
+    if (requestedDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(requestedDate)) schedule.value = requestedDate + "T09:00";
+  }
+  mediaInput?.addEventListener("change", () => {
+    if (!mediaPreview) return;
+    if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl);
+    mediaPreviewUrl = "";
+    mediaPreview.replaceChildren();
+    const file = mediaInput.files?.[0];
+    if (!file) {
+      mediaPreview.textContent = "No file selected";
+      return;
+    }
+    mediaPreviewUrl = URL.createObjectURL(file);
+    if (file.type.startsWith("image/")) {
+      const image = document.createElement("img");
+      image.src = mediaPreviewUrl;
+      image.alt = file.name;
+      image.style.maxWidth = "100%";
+      image.style.maxHeight = "240px";
+      image.style.objectFit = "contain";
+      mediaPreview.append(image);
+    } else if (file.type.startsWith("video/")) {
+      const video = document.createElement("video");
+      video.src = mediaPreviewUrl;
+      video.controls = true;
+      video.style.maxWidth = "100%";
+      video.style.maxHeight = "240px";
+      mediaPreview.append(video);
+    }
+    const label = document.createElement("small");
+    label.textContent = file.name + " · " + Math.max(1, Math.round(file.size / 1024)) + " KB";
+    mediaPreview.append(label);
+  });
   const feedback = root.querySelector(".post-form .form-feedback");
   const brandHelp = root.querySelector("#post-brand-help");
   const timezoneHelp = root.querySelector("#schedule-timezone");
