@@ -44,11 +44,12 @@
   </section>
 
   <section class="panel-section" aria-labelledby="brand-social-connect-title">
-    <div class="panel-heading"><div><p class="eyebrow">Brand channels</p><h2 id="brand-social-connect-title">Connect a social account</h2></div><span class="panel-tag">Facebook TEST flow</span></div>
+    <div class="panel-heading"><div><p class="eyebrow">Brand channels</p><h2 id="brand-social-connect-title">Connect a social account</h2></div><span class="panel-tag">Facebook Page flow</span></div>
     <p>Choose a brand, authorize Facebook, then assign one of its Pages to that brand. Connected account management stays within Brands.</p>
     <div class="form-actions">
       <button class="button-primary" type="button" data-meta-connect-start>Connect Facebook</button>
     </div>
+    <div class="form-row"><label for="meta-page-type-select">Facebook Page type</label><select id="meta-page-type-select"><option value="simple">Simple Facebook Page</option><option value="business_portfolio">Business Portfolio Page</option></select><small class="form-help" id="meta-page-type-help">Choosing a Page type selects the discovery path. It does not grant Meta permissions that your account or app configuration lacks.</small></div>
     <div class="form-row"><label for="meta-brand-select">Brand</label><select id="meta-brand-select"><option value="">Loading your brands…</option></select></div>
     <div class="form-row"><label for="meta-page-select">Facebook Page</label><select id="meta-page-select"><option value="">Connect Facebook to load Pages</option></select></div>
     <div class="form-actions">
@@ -56,7 +57,12 @@
       <button class="button-primary" type="button" data-meta-connect-page disabled>Connect selected Page to brand</button>
     </div>
     <p class="preview-action-feedback" id="meta-connection-feedback" role="status" aria-live="polite"></p>
-    <p class="panel-muted">Instagram and other networks will appear here when their OAuth and connection APIs are enabled. The current working connection flow is Facebook Pages on the TEST backend.</p>
+    <p class="panel-muted">Instagram and other networks can be connected in Social accounts. The Facebook Page connection flow supports both Simple Facebook Pages and Business Portfolio Pages.</p>
+  </section>
+  <section class="panel-section" aria-labelledby="meta-connected-title">
+    <div class="panel-heading"><div><p class="eyebrow">Workspace connections</p><h2 id="meta-connected-title">Connected profiles</h2></div><span class="panel-tag"><strong id="meta-connected-count">—</strong> · <span id="meta-connected-count-note">Loading from your workspace</span></span></div>
+    <div id="meta-connected-list" class="integration-grid" aria-live="polite"></div>
+    <p id="meta-connected-empty" class="empty-state" hidden>No connected profiles yet. Connect Facebook above, then choose a Page and brand.</p>
   </section>
 </main><footer class="site-footer"><div class="container footer-bottom"><p class="copyright"><strong><em>© <span data-current-year>2026</span> Jitesh Tiwari</em></strong></p><nav class="footer-links" aria-label="Footer links"><a href="https://iamjiteshtiwari.in/contact/">Contact</a><a href="https://iamjiteshtiwari.in/">Main website</a></nav></div></footer>  <div class="destination-modal" id="destination-choice" hidden>
     <div class="destination-modal__backdrop" data-destination-close></div>

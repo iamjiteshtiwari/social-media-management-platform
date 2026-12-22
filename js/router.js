@@ -15,6 +15,13 @@
     ["media-library.html", "content-planner.html"],
     ["post-editor.html", "content-planner.html#calendar-post-composer"]
   ]);
+  function resolveLegacyUrl(url) {
+    const legacyTarget = legacyRedirects.get(pageName(url));
+    if (!legacyTarget) return null;
+    const resolved = new URL(legacyTarget, url.href);
+    if (url.search && !resolved.search) resolved.search = url.search;
+    return resolved;
+  }
   const rootMain = () => document.querySelector("#main-content");
   const pageScriptInitializers = {
     "dashboard-ui.js": "dashboard",
@@ -96,9 +103,9 @@
   }
 
   async function navigate(rawUrl, options = {}) {
-    const url = new URL(rawUrl, location.href);
-    const legacyTarget = legacyRedirects.get(pageName(url));
-    if (legacyTarget) { location.href = new URL(legacyTarget, url.href).href; return; }
+    let url = new URL(rawUrl, location.href);
+    const legacyUrl = resolveLegacyUrl(url);
+    if (legacyUrl) url = legacyUrl;
     if (!allowedPages.has(pageName(url))) { location.href = url.href; return; }
     const id = ++navigationId;
     const currentMain = rootMain();
@@ -115,7 +122,16 @@
       await ensureStylesheets(nextDoc);
       if (id !== navigationId) return;
 
+      for (const key of Object.keys(currentMain.dataset || {})) {
+        delete currentMain.dataset[key];
+      }
+      if (nextMain.dataset) {
+        Object.entries(nextMain.dataset).forEach(([key, value]) => {
+          currentMain.dataset[key] = value;
+        });
+      }
       currentMain.className = nextMain.className;
+      currentMain.hidden = Boolean(nextMain.hidden);
       currentMain.innerHTML = nextMain.innerHTML;
       document.body.className = nextDoc.body.className;
       document.title = nextDoc.title || document.title;
@@ -129,20 +145,27 @@
         await ensureScript(item.src);
         if (id !== navigationId) return;
       }
+      if (options.push !== false) history.pushState({ smmSpa: true }, "", url.href);
       for (const item of scriptNames) {
         const initializer = pageScriptInitializers[item.file];
         if (typeof window.SMMPageInitializers?.[initializer] === "function") window.SMMPageInitializers[initializer]();
       }
-      if (options.push !== false) history.pushState({ smmSpa: true }, "", url.href);
       updateNavigation(url);
-      window.scrollTo({ top: 0, behavior: "auto" });
+      const hashTarget = url.hash && typeof document.getElementById === "function"
+        ? document.getElementById(url.hash.slice(1))
+        : null;
+      if (hashTarget && typeof hashTarget.scrollIntoView === "function") {
+        hashTarget.scrollIntoView({ behavior: "auto", block: "start" });
+      } else {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
     } catch (_) {
       location.href = url.href;
     }
   }
 
-  const initialLegacyTarget = legacyRedirects.get(pageName(new URL(location.href)));
-  if (initialLegacyTarget) location.replace(new URL(initialLegacyTarget, location.href).href);
+  const initialLegacyUrl = resolveLegacyUrl(new URL(location.href));
+  if (initialLegacyUrl) location.replace(initialLegacyUrl.href);
 
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

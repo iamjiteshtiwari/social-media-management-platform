@@ -75,6 +75,11 @@ footer { margin-top:2.5rem; }
 :root[data-theme="dark"] .header-create-link { color:#fff; }
 :root[data-theme="dark"] .is-error,
 :root[data-theme="dark"] .preview-action-feedback.is-error { border-color:#7f1d1d; background:#2b151b; color:#fecaca; }
+:root[data-theme="dark"] input:focus-visible,
+:root[data-theme="dark"] select:focus-visible,
+:root[data-theme="dark"] textarea:focus-visible,
+:root[data-theme="dark"] button:focus-visible,
+:root[data-theme="dark"] a:focus-visible { outline-color:var(--color-primary); }
 
 /* Public website navigation */
 .public-nav { justify-content:flex-end; }
@@ -88,7 +93,7 @@ footer { margin-top:2.5rem; }
 html.smm-auth-check body { visibility:hidden; }
 html.smm-auth-check::after {
   content:"Verifying your session…"; position:fixed; inset:0; z-index:9999;
-  display:grid; place-items:center; background:var(--color-background,#f7f9fc);
+  display:grid; place-items:center; background:var(--color-page,#f7f9fc);
   color:var(--color-text,#172033); font:600 1rem system-ui,sans-serif;
 }
 .auth-connection-notice { margin:3rem auto; max-width:42rem; }

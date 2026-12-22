@@ -15,8 +15,11 @@ window.SMMPageInitializers.postEditor = function () {
   const mediaInput = root.querySelector("#post-media");
   const mediaPreview = root.querySelector("#post-media-preview");
   let mediaPreviewUrl = "";
+  const searchParams = new URLSearchParams(window.location.search);
+  const requestedPostId = String(searchParams.get("post_id") || "").trim();
+  let activePostId = "";
   if (schedule) {
-    const requestedDate = new URLSearchParams(window.location.search).get("date");
+    const requestedDate = searchParams.get("date");
     if (requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) schedule.value = requestedDate + "T09:00";
   }
   mediaInput?.addEventListener("change", () => {
@@ -52,20 +55,69 @@ window.SMMPageInitializers.postEditor = function () {
   });
   const feedback = root.querySelector(".post-form .form-feedback");
   const brandHelp = root.querySelector("#post-brand-help");
+  const platformHelp = root.querySelector("#post-platform-help");
   const timezoneHelp = root.querySelector("#schedule-timezone");
   const previewBrand = root.querySelector("#preview-brand");
   const previewPlatform = root.querySelector("#preview-platform");
   const previewTags = root.querySelector("#preview-tags");
   const form = root.querySelector("[data-post-preview-form]");
+  const saveDraftButton = root.querySelector("#post-save-draft");
+  const scheduleSaveButton = root.querySelector("#post-schedule-save");
+  const draftsRefreshButton = root.querySelector("#post-drafts-refresh");
+  const draftsFeedback = root.querySelector("#post-drafts-feedback");
+  const draftsList = root.querySelector("#post-drafts-list");
+  const libraryMediaList = root.querySelector("#post-library-media-list");
+  const libraryMediaRefreshButton = root.querySelector("#post-library-media-refresh");
+  const libraryMediaFeedback = root.querySelector("#post-library-media-feedback");
+  const brandNames = new Map();
+  let libraryMediaItems = [];
+  let selectedMediaIds = [];
+  let connectedAccounts = [];
+  let loadedTargetConnectionIds = [];
 
   const announce = (message, isError = false) => {
     if (!feedback) return;
     feedback.textContent = message;
     feedback.classList.toggle("is-error", Boolean(isError));
   };
+  const announceDrafts = (message, isError = false) => {
+    if (!draftsFeedback) return;
+    draftsFeedback.textContent = message;
+    draftsFeedback.classList.toggle("is-error", Boolean(isError));
+  };
+  const announceLibraryMedia = (message, isError = false) => {
+    if (!libraryMediaFeedback) return;
+    libraryMediaFeedback.textContent = message;
+    libraryMediaFeedback.classList.toggle("is-error", Boolean(isError));
+  };
+  const setBusy = (button, busy, label) => {
+    if (!button) return;
+    if (busy) {
+      button.dataset.originalText = button.textContent;
+      button.disabled = true;
+      button.textContent = label;
+    } else {
+      button.disabled = false;
+      if (button.dataset.originalText) {
+        button.textContent = button.dataset.originalText;
+        delete button.dataset.originalText;
+      }
+    }
+  };
+  const makeText = (tag, value, className) => {
+    const node = document.createElement(tag);
+    node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  };
+  const syncBrandLockState = () => {
+    if (!brand) return;
+    brand.disabled = Boolean(activePostId && brand.value);
+  };
   const sessionToken = () => window.SMMApi?.readSession()?.token || "";
   const setBrandOptions = (items, placeholder) => {
     if (!brand) return;
+    brandNames.clear();
     brand.replaceChildren();
     const first = document.createElement("option");
     first.value = "";
@@ -73,6 +125,7 @@ window.SMMPageInitializers.postEditor = function () {
     brand.append(first);
     items.forEach((item) => {
       if (!item || !item.brand_id || !item.brand_name) return;
+      brandNames.set(String(item.brand_id), String(item.brand_name));
       const option = document.createElement("option");
       option.value = String(item.brand_id);
       option.textContent = String(item.brand_name);
@@ -80,24 +133,114 @@ window.SMMPageInitializers.postEditor = function () {
       brand.append(option);
     });
   };
+  const getSelectedOption = (selectEl) => {
+    if (!selectEl) return null;
+    if (selectEl.selectedOptions && selectEl.selectedOptions[0]) return selectEl.selectedOptions[0];
+    const items = [...(selectEl.options || selectEl.children || [])];
+    return items.find((opt) => String(opt.value) === String(selectEl.value || "")) || null;
+  };
+  const formatPlatformLabel = (conn) => {
+    const rawPlatform = String(conn?.platform || "").trim();
+    const platformName = rawPlatform
+      ? rawPlatform.charAt(0).toUpperCase() + rawPlatform.slice(1).toLowerCase()
+      : "Social";
+    const displayName = String(conn?.account_display_name || conn?.platform_account_id || "").trim();
+    const base = displayName ? platformName + " · " + displayName : platformName;
+    if (conn?.publishing_eligible === false) {
+      return base + " (Ineligible: " + String(conn?.publishing_eligibility_reason || "Check permissions") + ")";
+    }
+    return base;
+  };
+  const setPlatformOptions = (selectedBrandId, preferredConnectionId = "") => {
+    if (!platform) return;
+    const brandKey = String(selectedBrandId || "").trim();
+    const matching = connectedAccounts.filter((conn) => {
+      if (!conn || !conn.social_connection_id) return false;
+      if (String(conn.connection_status || "connected").toLowerCase() !== "connected") return false;
+      return !brandKey || String(conn.brand_id || "") === brandKey;
+    });
+    const currentVal = preferredConnectionId !== undefined
+      ? String(preferredConnectionId)
+      : String(platform.value || "");
+    platform.replaceChildren();
+    const first = document.createElement("option");
+    first.value = "";
+    if (!window.SMMApi || typeof window.SMMApi.listSocialConnections !== "function") {
+      first.textContent = "Connected destinations unavailable";
+      platform.append(first);
+      platform.value = "";
+      platform.disabled = true;
+      return;
+    }
+    if (!brandKey) {
+      first.textContent = "Choose a brand first";
+      platform.append(first);
+      platform.value = "";
+      platform.disabled = true;
+      if (platformHelp) platformHelp.textContent = "Choose a brand to see its connected social destinations.";
+      return;
+    }
+    if (!matching.length) {
+      first.textContent = "No connected destination for this brand";
+      platform.append(first);
+      platform.value = "";
+      platform.disabled = true;
+      if (platformHelp) {
+        platformHelp.textContent = "No connected social account for this brand yet. ";
+        const link = document.createElement("a");
+        link.href = "brand-management.html#brand-social-connect-title";
+        link.textContent = "Connect in Brands";
+        platformHelp.append(link);
+      }
+      return;
+    }
+    first.textContent = "No destination selected (draft only)";
+    platform.append(first);
+    matching.forEach((conn) => {
+      const option = document.createElement("option");
+      option.value = String(conn.social_connection_id);
+      option.textContent = formatPlatformLabel(conn);
+      if (conn.publishing_eligible === false) {
+        option.disabled = true;
+      }
+      platform.append(option);
+    });
+    platform.disabled = false;
+    const hasMatch = matching.some((conn) =>
+      String(conn.social_connection_id) === currentVal && conn.publishing_eligible !== false
+    );
+    platform.value = hasMatch ? currentVal : "";
+    if (platformHelp) {
+      platformHelp.textContent = matching.length + " connected destination(s) available for this brand.";
+    }
+  };
   const render = () => {
     if (captionCount && caption) captionCount.textContent = String(caption.value.length);
     if (previewCaption && caption) previewCaption.textContent = caption.value.trim() || "Your post caption will appear here as you write.";
-    if (previewBrand && brand) previewBrand.textContent = brand.selectedOptions[0]?.textContent || "Choose a brand";
-    if (previewPlatform) previewPlatform.textContent = "No connected destination selected";
+    const selected = getSelectedOption(brand);
+    if (previewBrand && brand) previewBrand.textContent = selected?.textContent || "Choose a brand";
+    const selectedPlatformOpt = getSelectedOption(platform);
+    if (previewPlatform) {
+      previewPlatform.textContent = (platform?.value && selectedPlatformOpt?.textContent)
+        ? selectedPlatformOpt.textContent
+        : "No connected destination selected";
+    }
     if (previewTags && hashtags) previewTags.textContent = hashtags.value.trim();
-    const selected = brand?.selectedOptions[0];
     if (timezoneHelp) {
       const tz = selected?.dataset.timezone;
       timezoneHelp.textContent = tz
-        ? "Selected brand timezone: " + tz + ". The current scheduling preview still uses your browser's local timezone; server-side timezone handling is pending."
-        : "Select a brand to view its timezone. Scheduling is not connected yet.";
+        ? "Selected brand timezone: " + tz + ". Schedule timestamps are stored in UTC."
+        : "Select a brand to view its timezone.";
     }
   };
 
-  [caption, brand, hashtags].forEach((element) => {
+  [caption, brand, platform, hashtags].forEach((element) => {
     element?.addEventListener("input", render);
     element?.addEventListener("change", render);
+  });
+  brand?.addEventListener("change", () => {
+    setPlatformOptions(brand.value, "");
+    render();
   });
   render();
 
@@ -142,12 +285,422 @@ window.SMMPageInitializers.postEditor = function () {
         }
       }
       announce(brands.length ? "Your workspace brands are ready." : "No brands found. Create a brand first.", !brands.length);
+      setPlatformOptions(brand?.value || "", "");
       render();
     } catch (error) {
       setBrandOptions([], "Brand service unavailable");
-      if (brandHelp) brandHelp.textContent = "Could not reach the TEST backend. Your session has been retained; refresh to retry.";
-      announce("Could not load brands from the TEST backend. No data was changed.", true);
+      if (brandHelp) brandHelp.textContent = "Could not reach the workspace backend. Your session has been retained; refresh to retry.";
+      announce("Could not load brands from the workspace backend. No data was changed.", true);
     }
+  }
+
+  async function loadSocialConnections() {
+    if (!platform || !window.SMMApi || typeof window.SMMApi.listSocialConnections !== "function") {
+      setPlatformOptions(brand?.value || "", "");
+      return;
+    }
+    const token = sessionToken();
+    if (!token) return;
+    try {
+      const result = await window.SMMApi.listSocialConnections(token);
+      if (!result?.ok) {
+        if (["SESSION_INVALID", "SESSION_MISSING"].includes(result?.code)) {
+          window.location.assign("login.html");
+          return;
+        }
+        connectedAccounts = [];
+      } else {
+        connectedAccounts = Array.isArray(result.connections) ? result.connections : [];
+      }
+    } catch (error) {
+      connectedAccounts = [];
+    }
+    setPlatformOptions(brand?.value || "", "");
+    render();
+  }
+
+  function renderDrafts(posts) {
+    if (!draftsList) return;
+    draftsList.replaceChildren();
+    if (!posts.length) {
+      draftsList.append(makeText("p", "No saved drafts yet. Compose a post above and select Save draft.", "panel-muted"));
+      return;
+    }
+    posts.forEach((post) => {
+      const item = document.createElement("article");
+      item.className = "post-draft-item";
+      const head = document.createElement("div");
+      head.className = "post-draft-head";
+      const brandLabel = brandNames.get(String(post.brand_id || "")) || "Brand " + String(post.brand_id || "unknown");
+      head.append(makeText("strong", brandLabel));
+      head.append(makeText("span", String(post.status || "draft"), "post-draft-badge"));
+      item.append(head);
+
+      const text = String(post.caption || "").trim() || "(Empty caption)";
+      item.append(makeText("p", text, "post-draft-caption"));
+
+      const meta = document.createElement("div");
+      meta.className = "post-draft-meta";
+      meta.append(makeText("span", "Type: " + String(post.content_type || "text")));
+      meta.append(makeText("span", "Timezone: " + String(post.timezone || "Asia/Kolkata")));
+      const stamp = post.status === "scheduled" && (post.scheduled_at_utc || post.scheduled_at)
+        ? (post.scheduled_at_utc || post.scheduled_at)
+        : (post.updated_at || post.created_at);
+      if (stamp) {
+        const postTz = String(post.timezone || "Asia/Kolkata").trim();
+        const formatted = formatZonedLabel(stamp, postTz);
+        const prefix = post.status === "scheduled" && (post.scheduled_at_utc || post.scheduled_at)
+          ? "Scheduled: "
+          : "Updated: ";
+        meta.append(makeText("span", prefix + formatted));
+      }
+      item.append(meta);
+      draftsList.append(item);
+    });
+  }
+
+  function resolveContentType() {
+    if (selectedMediaIds.length > 1) return "carousel";
+    if (selectedMediaIds.length === 1) {
+      const item = libraryMediaItems.find((entry) => String(entry?.media_id || "") === selectedMediaIds[0]);
+      return String(item?.media_type || "").toLowerCase() === "video" ? "video" : "image";
+    }
+    return "text";
+  }
+
+  function renderSelectedMediaPreview() {
+    if (!mediaPreview || (mediaInput && mediaInput.files && mediaInput.files.length > 0)) return;
+    mediaPreview.replaceChildren();
+    if (!selectedMediaIds.length) {
+      mediaPreview.append(
+        makeText("span", "▧"),
+        makeText("p", "Media preview area"),
+        makeText("small", "No file selected")
+      );
+      return;
+    }
+    const labels = selectedMediaIds.map((id) => {
+      const found = libraryMediaItems.find((item) => String(item?.media_id || "") === id);
+      return found ? String(found.file_name || id) : id;
+    });
+    mediaPreview.append(
+      makeText("p", selectedMediaIds.length + " workspace media item(s) attached"),
+      makeText("small", labels.join(", "))
+    );
+  }
+
+  function renderLibraryMedia() {
+    if (!libraryMediaList) return;
+    libraryMediaList.replaceChildren();
+    if (!libraryMediaItems.length) {
+      libraryMediaList.append(makeText("p", "No available workspace media found.", "panel-muted"));
+      return;
+    }
+    libraryMediaItems.forEach((item) => {
+      const mediaId = String(item?.media_id || "").trim();
+      if (!mediaId) return;
+      const isSelected = selectedMediaIds.includes(mediaId);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "post-library-media__item";
+      btn.classList.toggle("is-selected", isSelected);
+      btn.setAttribute("data-media-select", mediaId);
+      btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
+      btn.append(makeText("strong", String(item.file_name || "Untitled media")));
+      const sizeKb = Math.max(1, Math.round((Number(item.size_bytes) || 0) / 1024));
+      btn.append(makeText("small", String(item.media_type || "file") + " · " + sizeKb + " KB"));
+      btn.addEventListener("click", () => {
+        const idx = selectedMediaIds.indexOf(mediaId);
+        if (idx >= 0) {
+          selectedMediaIds.splice(idx, 1);
+        } else {
+          if (selectedMediaIds.length >= 10) {
+            announceLibraryMedia("You can attach up to 10 media items per post.", true);
+            return;
+          }
+          selectedMediaIds.push(mediaId);
+        }
+        announceLibraryMedia(selectedMediaIds.length
+          ? selectedMediaIds.length + " media item(s) selected for this post."
+          : "Select up to 10 workspace media items to attach.");
+        renderLibraryMedia();
+        renderSelectedMediaPreview();
+      });
+      libraryMediaList.append(btn);
+    });
+  }
+
+  async function loadLibraryMedia() {
+    if (!libraryMediaList) return;
+    if (!window.SMMApi || typeof window.SMMApi.listMedia !== "function") {
+      announceLibraryMedia("Media Library service unavailable.");
+      return;
+    }
+    const token = sessionToken();
+    if (!token) {
+      announceLibraryMedia("Sign in to load workspace media.");
+      return;
+    }
+    setBusy(libraryMediaRefreshButton, true, "Refreshing…");
+    announceLibraryMedia("Loading workspace media…");
+    try {
+      const result = await window.SMMApi.listMedia(token, { limit: 50 });
+      if (!result?.ok) {
+        if (["SESSION_INVALID", "SESSION_MISSING"].includes(result?.code)) {
+          announceLibraryMedia("Your session has expired. Please sign in again.", true);
+          window.location.assign("login.html");
+          return;
+        }
+        announceLibraryMedia(result?.message || result?.code || "Could not load workspace media.", true);
+        return;
+      }
+      const items = Array.isArray(result.media) ? result.media : [];
+      libraryMediaItems = items.filter((item) => {
+        const status = String(item?.status || "").toLowerCase();
+        const retention = String(item?.retention_status || "").toLowerCase();
+        return status === "available" && retention !== "protected";
+      });
+      renderLibraryMedia();
+      renderSelectedMediaPreview();
+      announceLibraryMedia(libraryMediaItems.length
+        ? libraryMediaItems.length + " workspace media item(s) available."
+        : "No available workspace media found.");
+    } catch (error) {
+      announceLibraryMedia("Could not reach the TEST backend to load workspace media.", true);
+    } finally {
+      setBusy(libraryMediaRefreshButton, false);
+    }
+  }
+
+  async function loadDrafts() {
+    if (!draftsList) return;
+    if (!window.SMMApi || typeof window.SMMApi.listPosts !== "function") {
+      draftsList.replaceChildren(makeText("p", "Draft service unavailable.", "panel-muted"));
+      return;
+    }
+    const token = sessionToken();
+    if (!token) {
+      draftsList.replaceChildren(makeText("p", "Sign in to load your saved drafts.", "panel-muted"));
+      return;
+    }
+    setBusy(draftsRefreshButton, true, "Refreshing…");
+    announceDrafts("Loading saved drafts…");
+    try {
+      const result = await window.SMMApi.listPosts(token, { status: "draft", limit: 20 });
+      if (!result?.ok) {
+        if (["SESSION_INVALID", "SESSION_MISSING"].includes(result?.code)) {
+          announceDrafts("Your session has expired. Please sign in again.", true);
+          window.location.assign("login.html");
+          return;
+        }
+        announceDrafts(result?.message || result?.code || "Could not load saved drafts.", true);
+        draftsList.replaceChildren(makeText("p", "Saved drafts could not be loaded.", "panel-muted"));
+        return;
+      }
+      const posts = Array.isArray(result.posts) ? result.posts : [];
+      renderDrafts(posts);
+      announceDrafts(posts.length ? posts.length + " draft(s) loaded." : "No saved drafts found.");
+    } catch (error) {
+      announceDrafts("Could not reach the TEST backend. Your session has been retained.", true);
+      draftsList.replaceChildren(makeText("p", "Could not reach the TEST backend to load drafts.", "panel-muted"));
+    } finally {
+      setBusy(draftsRefreshButton, false);
+    }
+  }
+
+  async function savePost(targetStatus = "draft") {
+    const isScheduled = targetStatus === "scheduled";
+    const actionButton = isScheduled ? scheduleSaveButton : saveDraftButton;
+    const isUpdating = Boolean(activePostId);
+    const saveMethod = isUpdating ? window.SMMApi?.updatePost : window.SMMApi?.createPost;
+    if (!window.SMMApi || typeof saveMethod !== "function") {
+      announce((isScheduled ? "Scheduling" : "Draft saving") + " service is unavailable. Refresh and try again.", true);
+      return;
+    }
+    const token = sessionToken();
+    if (!token) {
+      announce("Your session is missing. Please sign in again.", true);
+      window.location.assign("login.html");
+      return;
+    }
+    const brandId = String(brand?.value || "").trim();
+    if (!brandId) {
+      announce("Choose a workspace brand before " + (isScheduled ? "scheduling a post." : "saving a draft."), true);
+      brand?.focus();
+      return;
+    }
+    const baseCaption = String(caption?.value || "").trim();
+    const tags = String(hashtags?.value || "").trim();
+    if (!baseCaption && !tags) {
+      announce("Write a caption before " + (isScheduled ? "scheduling a post." : "saving a draft."), true);
+      caption?.focus();
+      return;
+    }
+    const fullCaption = tags
+      ? (baseCaption ? baseCaption + "\n\n" + tags : tags)
+      : baseCaption;
+    if (fullCaption.length > 5000) {
+      announce("Caption and hashtags combined must be 5000 characters or fewer.", true);
+      caption?.focus();
+      return;
+    }
+
+    const timezone = resolveBrandTimeZone();
+    let scheduledAtUtc = "";
+    let scheduledLocalLabel = "";
+    if (isScheduled) {
+      const scheduleValue = String(schedule?.value || "").trim();
+      if (!scheduleValue) {
+        announce("Choose a future date and time before scheduling a post.", true);
+        schedule?.focus();
+        return;
+      }
+      scheduledAtUtc = toUtcScheduleIso(scheduleValue, timezone);
+      const scheduledMs = scheduledAtUtc ? Date.parse(scheduledAtUtc) : NaN;
+      if (!scheduledAtUtc || !Number.isFinite(scheduledMs)) {
+        announce("Choose a valid date and time in " + timezone + ".", true);
+        schedule?.focus();
+        return;
+      }
+      if (scheduledMs <= Date.now()) {
+        announce("The selected schedule date and time must be in the future.", true);
+        schedule?.focus();
+        return;
+      }
+      scheduledLocalLabel = formatZonedLabel(scheduledAtUtc, timezone);
+    }
+
+    const busyLabel = isScheduled
+      ? (isUpdating ? "Updating schedule…" : "Scheduling…")
+      : (isUpdating ? "Updating draft…" : "Saving draft…");
+    setBusy(actionButton, true, busyLabel);
+    announce(isScheduled
+      ? (isUpdating ? "Updating scheduled post in your workspace…" : "Scheduling post in your workspace…")
+      : (isUpdating ? "Updating draft in your workspace…" : "Saving draft to your workspace…"));
+
+    try {
+      const payload = {
+        caption: fullCaption,
+        content_type: resolveContentType(),
+        status: isScheduled ? "scheduled" : "draft",
+        timezone
+      };
+      if (isScheduled) payload.scheduled_at_utc = scheduledAtUtc;
+
+      const result = isUpdating
+        ? await window.SMMApi.updatePost(token, activePostId, payload)
+        : await window.SMMApi.createPost(token, { brand_id: brandId, ...payload });
+      if (!result?.ok) {
+        if (["SESSION_INVALID", "SESSION_MISSING"].includes(result?.code)) {
+          announce("Your session has expired. Please sign in again.", true);
+          window.location.assign("login.html");
+          return;
+        }
+        const messages = {
+          BRAND_NOT_AVAILABLE: "Selected brand is not active or available.",
+          POST_NOT_FOUND: "This post could not be found in your workspace.",
+          POST_NOT_EDITABLE: "This post can no longer be edited.",
+          POST_PUBLISH_IN_PROGRESS: "This post is currently publishing and cannot be edited.",
+          INVALID_POST_UPDATE: "No valid post changes were provided.",
+          INVALID_POST: "Please check the brand, caption length, and timezone.",
+          INVALID_POST_STATUS: "The requested post status is invalid.",
+          INVALID_SCHEDULE_TIME: "The selected schedule date and time must be in the future.",
+          USER_RESOURCES_NOT_READY: "Your workspace storage is not ready yet.",
+          TRY_AGAIN: "Workspace is busy. Please try saving again."
+        };
+        announce(messages[result?.code] || result?.message || result?.code || "Could not save post.", true);
+        return;
+      }
+      if (!isUpdating && result.post_id) {
+        activePostId = String(result.post_id);
+        syncBrandLockState();
+      }
+      const savedPostId = String(result.post_id || activePostId || "");
+      if (savedPostId && typeof window.SMMApi.replacePostMedia === "function" && (selectedMediaIds.length > 0 || isUpdating)) {
+        const mediaResult = await window.SMMApi.replacePostMedia(token, savedPostId, selectedMediaIds);
+        if (!mediaResult?.ok) {
+          if (["SESSION_INVALID", "SESSION_MISSING"].includes(mediaResult?.code)) {
+            announce("Your session has expired. Please sign in again.", true);
+            window.location.assign("login.html");
+            return;
+          }
+          const mediaMessages = {
+            INVALID_POST_MEDIA: "Please select between 0 and 10 valid media items.",
+            DUPLICATE_MEDIA_ID: "Duplicate media items cannot be attached.",
+            POST_NOT_FOUND: "The saved post could not be found for media attachment.",
+            POST_MEDIA_NOT_EDITABLE: "Media attachments can no longer be edited on this post.",
+            MEDIA_NOT_FOUND: "One or more selected media items could not be found.",
+            MEDIA_NOT_AVAILABLE: "One or more selected media items are no longer available.",
+            TRY_AGAIN: "Workspace is busy. Please try saving media attachments again."
+          };
+          announce(mediaMessages[mediaResult?.code] || mediaResult?.message || mediaResult?.code || "Post saved, but media attachments could not be updated.", true);
+          return;
+        }
+      }
+      const selectedConnectionId = String(platform?.value || "").trim();
+      if (savedPostId && typeof window.SMMApi.replacePostTargets === "function" &&
+          (selectedConnectionId || isUpdating || loadedTargetConnectionIds.length > 0)) {
+        const nextConnectionIds = selectedConnectionId ? [selectedConnectionId] : [];
+        const targetResult = await window.SMMApi.replacePostTargets(token, savedPostId, nextConnectionIds);
+        if (!targetResult?.ok) {
+          if (["SESSION_INVALID", "SESSION_MISSING"].includes(targetResult?.code)) {
+            announce("Your session has expired. Please sign in again.", true);
+            window.location.assign("login.html");
+            return;
+          }
+          const targetMessages = {
+            INVALID_POST_TARGET: "Please choose a valid publishing destination.",
+            POST_NOT_FOUND: "The saved post could not be found for destination assignment.",
+            POST_TARGETS_NOT_EDITABLE: "Publishing destinations can no longer be edited on this post.",
+            POST_PUBLISH_IN_PROGRESS: "This post is currently publishing and its destination cannot be changed.",
+            SOCIAL_CONNECTION_NOT_AVAILABLE: "The selected social account is disconnected or belongs to another brand.",
+            TRY_AGAIN: "Workspace is busy. Please try saving the destination again."
+          };
+          announce(targetMessages[targetResult?.code] || targetResult?.message || targetResult?.code || "Post saved, but publishing destination could not be updated.", true);
+          return;
+        }
+        loadedTargetConnectionIds = nextConnectionIds;
+      }
+      announce(isScheduled
+        ? (isUpdating
+          ? "Scheduled post updated in your workspace for " + scheduledLocalLabel + "."
+          : "Post scheduled in your workspace for " + scheduledLocalLabel + ".")
+        : (isUpdating ? "Draft updated in your workspace." : "Draft saved to your workspace."));
+      if (typeof window.CustomEvent === "function") {
+        window.dispatchEvent(new window.CustomEvent(isUpdating ? "smm:post-updated" : "smm:post-created", {
+          detail: { post: result.post || null, post_id: result.post_id || activePostId || null }
+        }));
+      }
+      await loadDrafts();
+    } catch (error) {
+      announce("Could not reach the TEST backend. No " + (isScheduled ? "post was scheduled." : "draft was saved."), true);
+    } finally {
+      setBusy(actionButton, false);
+    }
+  }
+
+  saveDraftButton?.addEventListener("click", () => savePost("draft"));
+  scheduleSaveButton?.addEventListener("click", () => savePost("scheduled"));
+  draftsRefreshButton?.addEventListener("click", loadDrafts);
+  libraryMediaRefreshButton?.addEventListener("click", loadLibraryMedia);
+  if (typeof window.addEventListener === "function") {
+    if (typeof window.__smmCalendarComposerResetHandler === "function" &&
+        typeof window.removeEventListener === "function") {
+      window.removeEventListener("smm:calendar-composer-reset", window.__smmCalendarComposerResetHandler);
+    }
+    window.__smmCalendarComposerResetHandler = () => {
+      if (root.isConnected === false) return;
+      activePostId = "";
+      syncBrandLockState();
+      selectedMediaIds = [];
+      loadedTargetConnectionIds = [];
+      setPlatformOptions(brand?.value || "", "");
+      renderLibraryMedia();
+      renderSelectedMediaPreview();
+      render();
+      announce("");
+    };
+    window.addEventListener("smm:calendar-composer-reset", window.__smmCalendarComposerResetHandler);
   }
 
   root.querySelector("#post-schedule-check")?.addEventListener("click", () => {
@@ -166,22 +719,139 @@ window.SMMPageInitializers.postEditor = function () {
       schedule?.focus();
       return;
     }
-    const chosen = new Date(schedule.value);
-    if (Number.isNaN(chosen.getTime()) || chosen.getTime() <= Date.now()) {
+    const timezone = resolveBrandTimeZone();
+    const utcIso = toUtcScheduleIso(schedule.value, timezone);
+    const chosenMs = utcIso ? Date.parse(utcIso) : NaN;
+    if (!utcIso || !Number.isFinite(chosenMs)) {
+      announce("Choose a valid date and time in " + timezone + ". Nothing is scheduled.", true);
+      schedule.focus();
+      return;
+    }
+    if (chosenMs <= Date.now()) {
       announce("The selected date and time must be in the future. Nothing is scheduled.", true);
       schedule.focus();
       return;
     }
-    announce("Schedule inputs look valid for " + chosen.toLocaleString() + " in your browser timezone. No post was saved or scheduled because scheduling API support is not available.");
+    announce("Schedule inputs look valid for " + formatZonedLabel(utcIso, timezone) + ". Select Schedule post to save it to your workspace.");
   });
 
   form?.addEventListener("submit", (event) => {
     event.preventDefault();
     render();
-    announce("Preview updated. Draft saving and publishing are unavailable until their backend services are connected.");
+    announce("Preview updated. Use Save draft to store this post in your workspace.");
   });
 
-  loadBrands();
+  const resolveBrandTimeZone = () => {
+    const selected = getSelectedOption(brand);
+    return String(selected?.dataset?.timezone || "Asia/Kolkata").trim() || "Asia/Kolkata";
+  };
+
+  const toUtcScheduleIso = (value, timeZone) => {
+    if (window.SMMTime && typeof window.SMMTime.zonedInputToUtcIso === "function") {
+      return window.SMMTime.zonedInputToUtcIso(value, timeZone);
+    }
+    const parsed = new Date(String(value || "").trim());
+    return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString();
+  };
+
+  const formatZonedLabel = (value, timeZone) => {
+    if (window.SMMTime && typeof window.SMMTime.formatZonedDateTime === "function") {
+      return window.SMMTime.formatZonedDateTime(value, timeZone);
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? String(value || "") : parsed.toLocaleString();
+  };
+
+  const formatScheduleInput = (value, timeZone) => {
+    if (!value) return "";
+    if (window.SMMTime && typeof window.SMMTime.utcToZonedInput === "function") {
+      return window.SMMTime.utcToZonedInput(value, timeZone || resolveBrandTimeZone());
+    }
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return [
+      parsed.getFullYear(),
+      pad(parsed.getMonth() + 1),
+      pad(parsed.getDate())
+    ].join("-") + "T" + pad(parsed.getHours()) + ":" + pad(parsed.getMinutes());
+  };
+
+  async function loadRequestedPost() {
+    if (!requestedPostId) return;
+    if (!window.SMMApi || typeof window.SMMApi.listPosts !== "function") {
+      announce("Post loading service is unavailable. Refresh and try again.", true);
+      return;
+    }
+    const token = sessionToken();
+    if (!token) {
+      announce("Your session is missing. Please sign in again.", true);
+      return;
+    }
+    announce("Loading post into editor…");
+    try {
+      const result = await window.SMMApi.listPosts(token, { limit: 100 });
+      if (!result?.ok) {
+        if (["SESSION_INVALID", "SESSION_MISSING"].includes(result?.code)) {
+          announce("Your session has expired. Please sign in again.", true);
+          window.location.assign("login.html");
+          return;
+        }
+        announce(result?.message || result?.code || "Could not load the requested post.", true);
+        return;
+      }
+      const posts = Array.isArray(result.posts) ? result.posts : [];
+      const match = posts.find((item) => String(item?.post_id || "") === requestedPostId);
+      if (!match) {
+        announce("Requested post was not found in your workspace.", true);
+        return;
+      }
+      if (brand && match.brand_id) {
+        const targetBrandId = String(match.brand_id);
+        const matchingOption = [...(brand.options || brand.children || [])].find((opt) => String(opt.value) === targetBrandId);
+        if (matchingOption) brand.value = targetBrandId;
+      }
+      if (caption) caption.value = String(match.caption || "");
+      if (hashtags) hashtags.value = "";
+      const rawSchedule = match.scheduled_at_utc || match.scheduled_at;
+      if (schedule && rawSchedule) {
+        const formatted = formatScheduleInput(rawSchedule, match.timezone || resolveBrandTimeZone());
+        if (formatted) schedule.value = formatted;
+      }
+      selectedMediaIds = Array.isArray(match.media_ids)
+        ? match.media_ids.map((id) => String(id || "").trim()).filter(Boolean).slice(0, 10)
+        : [];
+      loadedTargetConnectionIds = Array.isArray(match.target_connection_ids)
+        ? match.target_connection_ids.map((id) => String(id || "").trim()).filter(Boolean)
+        : (Array.isArray(match.targets)
+          ? match.targets.map((t) => String(t?.social_connection_id || "").trim()).filter(Boolean)
+          : []);
+      setPlatformOptions(brand?.value || match.brand_id || "", loadedTargetConnectionIds[0] || "");
+      renderLibraryMedia();
+      renderSelectedMediaPreview();
+      render();
+      const postStatus = String(match.status || "").trim().toLowerCase();
+      const isEditable = !match.deleted_at && !["published", "publishing", "deleted"].includes(postStatus);
+      if (isEditable) {
+        activePostId = String(match.post_id || requestedPostId);
+        syncBrandLockState();
+        announce("Loaded post into editor. Click Save draft to update this post.");
+      } else {
+        activePostId = "";
+        syncBrandLockState();
+        announce("Loaded " + (postStatus || "archived") + " post into editor. Saving creates a new draft copy because this post can no longer be edited.");
+      }
+    } catch (error) {
+      announce("Could not reach the TEST backend to load the requested post.", true);
+    }
+  }
+
+  loadBrands().then(async () => {
+    await loadSocialConnections();
+    await loadLibraryMedia();
+    await loadDrafts();
+    await loadRequestedPost();
+  });
 };
 
 document.addEventListener("DOMContentLoaded", window.SMMPageInitializers.postEditor);
