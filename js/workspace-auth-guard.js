@@ -7,6 +7,9 @@
     const next = encodeURIComponent(location.pathname.split("/").pop() || "dashboard.html");
     location.replace("login.html?next=" + next);
   };
+  root.addEventListener("smm:session-cleared", () => {
+    goToLogin();
+  });
   document.addEventListener("DOMContentLoaded", async () => {
     const session = window.SMMApi?.readSession?.();
     if (!session) { goToLogin(); return; }
