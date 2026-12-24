@@ -22,36 +22,180 @@ window.SMMPageInitializers.postEditor = function () {
     const requestedDate = searchParams.get("date");
     if (requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) schedule.value = requestedDate + "T09:00";
   }
-  mediaInput?.addEventListener("change", () => {
+  const mediaUploadFeedback = root.querySelector("#post-media-upload-feedback");
+  const ALLOWED_MEDIA_TYPES = new Set([
+    "image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm"
+  ]);
+  const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
+  let isUploadingMedia = false;
+
+  const announceMediaUpload = (message, isError = false) => {
+    if (mediaUploadFeedback) {
+      mediaUploadFeedback.textContent = message;
+      mediaUploadFeedback.classList.toggle("is-error", Boolean(isError));
+    } else if (libraryMediaFeedback) {
+      libraryMediaFeedback.textContent = message;
+      libraryMediaFeedback.classList.toggle("is-error", Boolean(isError));
+    }
+  };
+
+  const renderLocalFilePreview = (file) => {
     if (!mediaPreview) return;
     if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl);
     mediaPreviewUrl = "";
     mediaPreview.replaceChildren();
-    const file = mediaInput.files?.[0];
     if (!file) {
       mediaPreview.textContent = "No file selected";
       return;
     }
-    mediaPreviewUrl = URL.createObjectURL(file);
-    if (file.type.startsWith("image/")) {
-      const image = document.createElement("img");
-      image.src = mediaPreviewUrl;
-      image.alt = file.name;
-      image.style.maxWidth = "100%";
-      image.style.maxHeight = "240px";
-      image.style.objectFit = "contain";
-      mediaPreview.append(image);
-    } else if (file.type.startsWith("video/")) {
-      const video = document.createElement("video");
-      video.src = mediaPreviewUrl;
-      video.controls = true;
-      video.style.maxWidth = "100%";
-      video.style.maxHeight = "240px";
-      mediaPreview.append(video);
+    if (typeof URL.createObjectURL === "function") {
+      mediaPreviewUrl = URL.createObjectURL(file);
+      if (file.type.startsWith("image/")) {
+        const image = document.createElement("img");
+        image.src = mediaPreviewUrl;
+        image.alt = file.name;
+        image.style.maxWidth = "100%";
+        image.style.maxHeight = "240px";
+        image.style.objectFit = "contain";
+        mediaPreview.append(image);
+      } else if (file.type.startsWith("video/")) {
+        const video = document.createElement("video");
+        video.src = mediaPreviewUrl;
+        video.controls = true;
+        video.style.maxWidth = "100%";
+        video.style.maxHeight = "240px";
+        mediaPreview.append(video);
+      }
     }
     const label = document.createElement("small");
     label.textContent = file.name + " · " + Math.max(1, Math.round(file.size / 1024)) + " KB";
     mediaPreview.append(label);
+  };
+
+  mediaInput?.addEventListener("change", () => {
+    const file = mediaInput.files?.[0];
+    if (!libraryMediaList) {
+      renderLocalFilePreview(file);
+      return;
+    }
+    mediaInput.value = "";
+    if (!file) return;
+    if (isUploadingMedia) {
+      announceMediaUpload("An upload is already in progress. Please wait.", true);
+      return;
+    }
+    if (selectedMediaIds.length >= 10) {
+      announceMediaUpload("You can attach up to 10 media items per post.", true);
+      return;
+    }
+    const mimeType = String(file.type || "").toLowerCase();
+    if (!ALLOWED_MEDIA_TYPES.has(mimeType)) {
+      announceMediaUpload("Unsupported file type. Use JPEG, PNG, WebP, GIF, MP4, or WebM.", true);
+      return;
+    }
+    if (!file.size) {
+      announceMediaUpload("Selected file is empty.", true);
+      return;
+    }
+    if (file.size > MAX_MEDIA_BYTES) {
+      announceMediaUpload("File exceeds the 8 MB upload limit.", true);
+      return;
+    }
+    const token = sessionToken();
+    if (!token || typeof window.SMMApi?.uploadMedia !== "function") {
+      announceMediaUpload("Sign in to upload and attach media.", true);
+      return;
+    }
+
+    isUploadingMedia = true;
+    mediaInput.disabled = true;
+    renderLocalFilePreview(file);
+    announceMediaUpload("Uploading " + file.name + "…");
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const result = await window.SMMApi.uploadMedia(token, {
+          file_name: file.name,
+          mime_type: mimeType,
+          base64_data: String(reader.result || "")
+        });
+        if (!result?.ok) {
+          if (["SESSION_INVALID", "SESSION_MISSING"].includes(result?.code)) {
+            announceMediaUpload("Your session has expired. Please sign in again.", true);
+            window.location.assign("login.html");
+            return;
+          }
+          const uploadErrors = {
+            INVALID_MEDIA_UPLOAD: "Invalid media file or filename.",
+            MEDIA_SIZE_LIMIT: "File exceeds the 8 MB upload limit.",
+            MEDIA_CONTENT_TYPE_MISMATCH: "File contents do not match the selected file type.",
+            MEDIA_FOLDER_NOT_READY: "Your workspace media folder is not ready yet.",
+            MEDIA_RECORD_WRITE_FAILED: "Could not save media record. The upload was rolled back.",
+            USER_RESOURCES_NOT_READY: "Your workspace storage is not ready yet.",
+            TRY_AGAIN: "Workspace is busy. Please try uploading again."
+          };
+          isUploadingMedia = false;
+          announceMediaUpload(uploadErrors[result?.code] || result?.message || result?.code || "Upload failed.", true);
+          renderSelectedMediaPreview();
+          return;
+        }
+
+        const uploadedItem = result.media || null;
+        const uploadedId = String(uploadedItem?.media_id || "").trim();
+        if (uploadedId) {
+          if (!libraryMediaItems.some((entry) => String(entry?.media_id || "") === uploadedId)) {
+            libraryMediaItems.unshift(uploadedItem);
+          }
+          if (!selectedMediaIds.includes(uploadedId) && selectedMediaIds.length < 10) {
+            selectedMediaIds.push(uploadedId);
+          }
+        }
+
+        if (activePostId && uploadedId && typeof window.SMMApi.replacePostMedia === "function") {
+          announceMediaUpload("Uploaded " + file.name + ". Attaching to draft…");
+          const attachResult = await window.SMMApi.replacePostMedia(token, activePostId, selectedMediaIds);
+          if (!attachResult?.ok) {
+            if (["SESSION_INVALID", "SESSION_MISSING"].includes(attachResult?.code)) {
+              announceMediaUpload("Your session has expired. Please sign in again.", true);
+              window.location.assign("login.html");
+              return;
+            }
+            announceMediaUpload(
+              "Uploaded " + file.name + ", but could not attach to draft: " + (attachResult?.message || attachResult?.code || "Attachment failed."),
+              true
+            );
+          } else {
+            announceMediaUpload("Uploaded " + file.name + " and attached to this draft.");
+          }
+        } else {
+          announceMediaUpload("Uploaded " + file.name + " and attached to this post.");
+        }
+
+        if (typeof window.CustomEvent === "function") {
+          window.dispatchEvent(new window.CustomEvent("smm:media-updated", {
+            detail: { action: "uploaded", media: uploadedItem }
+          }));
+        }
+        isUploadingMedia = false;
+        renderLibraryMedia();
+        renderSelectedMediaPreview();
+      } catch (_) {
+        isUploadingMedia = false;
+        announceMediaUpload("Upload failed. Please try again.", true);
+        renderSelectedMediaPreview();
+      } finally {
+        isUploadingMedia = false;
+        mediaInput.disabled = false;
+      }
+    };
+    reader.onerror = () => {
+      isUploadingMedia = false;
+      mediaInput.disabled = false;
+      announceMediaUpload("Could not read the selected file.", true);
+      renderSelectedMediaPreview();
+    };
+    reader.readAsDataURL(file);
   });
   const feedback = root.querySelector(".post-form .form-feedback");
   const brandHelp = root.querySelector("#post-brand-help");
@@ -319,6 +463,75 @@ window.SMMPageInitializers.postEditor = function () {
     render();
   }
 
+  function formatDestinationSummary(post) {
+    const targets = Array.isArray(post?.targets) ? post.targets : [];
+    if (targets.length) {
+      return targets.map((t) => {
+        const p = String(t?.platform || "").trim();
+        const label = p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : "";
+        const d = String(t?.account_display_name || "").trim();
+        return label && d ? label + " · " + d : (d || label || "Connected destination");
+      }).join(", ");
+    }
+    const targetIds = Array.isArray(post?.target_connection_ids) ? post.target_connection_ids : [];
+    if (targetIds.length) {
+      const labels = targetIds.map((id) => {
+        const conn = connectedAccounts.find((c) => String(c?.social_connection_id || "") === String(id));
+        return conn ? formatPlatformLabel(conn) : "";
+      }).filter(Boolean);
+      if (labels.length) return labels.join(", ");
+    }
+    return "";
+  }
+
+  function applyPostToEditor(match, options = {}) {
+    if (!match) return;
+    if (brand && match.brand_id) {
+      const targetBrandId = String(match.brand_id);
+      const matchingOption = [...(brand.options || brand.children || [])].find((opt) => String(opt.value) === targetBrandId);
+      if (matchingOption) brand.value = targetBrandId;
+    }
+    if (caption) caption.value = String(match.caption || "");
+    if (hashtags) hashtags.value = "";
+    const rawSchedule = match.scheduled_at_utc || match.scheduled_at;
+    if (schedule) {
+      schedule.value = rawSchedule
+        ? formatScheduleInput(rawSchedule, match.timezone || resolveBrandTimeZone())
+        : "";
+    }
+    selectedMediaIds = Array.isArray(match.media_ids)
+      ? [...new Set(match.media_ids.map((id) => String(id || "").trim()).filter(Boolean))].slice(0, 10)
+      : [];
+    loadedTargetConnectionIds = Array.isArray(match.target_connection_ids)
+      ? match.target_connection_ids.map((id) => String(id || "").trim()).filter(Boolean)
+      : (Array.isArray(match.targets)
+        ? match.targets.map((t) => String(t?.social_connection_id || "").trim()).filter(Boolean)
+        : []);
+    setPlatformOptions(brand?.value || match.brand_id || "", loadedTargetConnectionIds[0] || "");
+    renderLibraryMedia();
+    renderSelectedMediaPreview();
+    render();
+    const postStatus = String(match.status || "").trim().toLowerCase();
+    const isEditable = !match.deleted_at && !["published", "publishing", "deleted"].includes(postStatus);
+    if (isEditable) {
+      activePostId = String(match.post_id || "");
+      syncBrandLockState();
+      announce("Editing saved draft. Save draft updates this same post without creating a duplicate.");
+    } else {
+      activePostId = "";
+      syncBrandLockState();
+      announce("Loaded " + (postStatus || "archived") + " post into editor. Saving creates a new draft copy because this post can no longer be edited.");
+    }
+    if (options.focusEditor) {
+      const composer = document.querySelector("#calendar-post-composer");
+      if (composer) {
+        composer.hidden = false;
+        composer.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      }
+      caption?.focus?.({ preventScroll: true });
+    }
+  }
+
   function renderDrafts(posts) {
     if (!draftsList) return;
     draftsList.replaceChildren();
@@ -327,13 +540,17 @@ window.SMMPageInitializers.postEditor = function () {
       return;
     }
     posts.forEach((post) => {
+      const postId = String(post?.post_id || "").trim();
       const item = document.createElement("article");
       item.className = "post-draft-item";
+      if (postId) item.dataset.postId = postId;
       const head = document.createElement("div");
       head.className = "post-draft-head";
       const brandLabel = brandNames.get(String(post.brand_id || "")) || "Brand " + String(post.brand_id || "unknown");
       head.append(makeText("strong", brandLabel));
-      head.append(makeText("span", String(post.status || "draft"), "post-draft-badge"));
+      const rawStatus = String(post.status || "draft").trim().toLowerCase();
+      const statusLabel = rawStatus ? rawStatus.charAt(0).toUpperCase() + rawStatus.slice(1) : "Draft";
+      head.append(makeText("span", statusLabel, "post-draft-badge"));
       item.append(head);
 
       const text = String(post.caption || "").trim() || "(Empty caption)";
@@ -342,6 +559,10 @@ window.SMMPageInitializers.postEditor = function () {
       const meta = document.createElement("div");
       meta.className = "post-draft-meta";
       meta.append(makeText("span", "Type: " + String(post.content_type || "text")));
+      const destinationSummary = formatDestinationSummary(post);
+      if (destinationSummary) {
+        meta.append(makeText("span", "Destination: " + destinationSummary));
+      }
       meta.append(makeText("span", "Timezone: " + String(post.timezone || "Asia/Kolkata")));
       const stamp = post.status === "scheduled" && (post.scheduled_at_utc || post.scheduled_at)
         ? (post.scheduled_at_utc || post.scheduled_at)
@@ -355,6 +576,115 @@ window.SMMPageInitializers.postEditor = function () {
         meta.append(makeText("span", prefix + formatted));
       }
       item.append(meta);
+
+      if (postId) {
+        const actions = document.createElement("div");
+        actions.className = "post-draft-actions";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "button-secondary";
+        editBtn.textContent = "Edit draft";
+        editBtn.setAttribute("data-draft-edit", postId);
+        editBtn.addEventListener("click", () => {
+          applyPostToEditor(post, { focusEditor: true });
+          announceDrafts("Editing saved draft in the composer above.");
+        });
+        actions.append(editBtn);
+
+        if (typeof window.SMMApi?.deletePost === "function" && !["published", "publishing"].includes(rawStatus)) {
+          const deleteBtn = document.createElement("button");
+          deleteBtn.type = "button";
+          deleteBtn.className = "button-secondary";
+          deleteBtn.textContent = "Delete";
+          deleteBtn.setAttribute("data-draft-delete", postId);
+
+          const cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "button-secondary";
+          cancelBtn.textContent = "Cancel";
+          cancelBtn.hidden = true;
+
+          const resetPrompt = () => {
+            delete deleteBtn.dataset.confirming;
+            deleteBtn.disabled = false;
+            deleteBtn.textContent = "Delete";
+            cancelBtn.hidden = true;
+            cancelBtn.disabled = false;
+          };
+
+          cancelBtn.addEventListener("click", () => {
+            resetPrompt();
+            announceDrafts("Deletion cancelled.");
+          });
+
+          deleteBtn.addEventListener("click", async () => {
+            if (deleteBtn.dataset.confirming !== "true") {
+              deleteBtn.dataset.confirming = "true";
+              deleteBtn.textContent = "Confirm delete";
+              cancelBtn.hidden = false;
+              announceDrafts("Click Confirm delete to permanently remove this draft.");
+              return;
+            }
+            const token = sessionToken();
+            if (!token) {
+              announceDrafts("Your session is missing. Please sign in again.", true);
+              window.location.assign("login.html");
+              return;
+            }
+            deleteBtn.disabled = true;
+            cancelBtn.disabled = true;
+            deleteBtn.textContent = "Deleting…";
+            try {
+              const delResult = await window.SMMApi.deletePost(token, postId);
+              if (!delResult?.ok) {
+                if (["SESSION_INVALID", "SESSION_MISSING"].includes(delResult?.code)) {
+                  announceDrafts("Your session has expired. Please sign in again.", true);
+                  window.location.assign("login.html");
+                  return;
+                }
+                const errorMessages = {
+                  POST_NOT_FOUND: "This draft was already removed or could not be found.",
+                  POST_NOT_DELETABLE: "Published or in-flight posts cannot be deleted.",
+                  POST_PUBLISH_IN_PROGRESS: "This post is currently publishing and cannot be deleted.",
+                  TRY_AGAIN: "Workspace is busy. Please try deleting again."
+                };
+                announceDrafts(errorMessages[delResult?.code] || delResult?.message || delResult?.code || "Could not delete draft.", true);
+                resetPrompt();
+                return;
+              }
+              if (activePostId === postId) {
+                activePostId = "";
+                syncBrandLockState();
+                if (caption) caption.value = "";
+                if (hashtags) hashtags.value = "";
+                if (schedule) schedule.value = "";
+                selectedMediaIds = [];
+                loadedTargetConnectionIds = [];
+                setPlatformOptions(brand?.value || "", "");
+                renderLibraryMedia();
+                renderSelectedMediaPreview();
+                render();
+                announce("The open draft was deleted.");
+              }
+              if (typeof window.CustomEvent === "function") {
+                window.dispatchEvent(new window.CustomEvent("smm:post-deleted", {
+                  detail: { post_id: postId }
+                }));
+              }
+              await loadDrafts();
+              announceDrafts("Draft deleted.");
+            } catch (error) {
+              announceDrafts("Could not reach the TEST backend. The draft was not deleted.", true);
+              resetPrompt();
+            }
+          });
+
+          actions.append(deleteBtn, cancelBtn);
+        }
+
+        item.append(actions);
+      }
       draftsList.append(item);
     });
   }
@@ -369,7 +699,7 @@ window.SMMPageInitializers.postEditor = function () {
   }
 
   function renderSelectedMediaPreview() {
-    if (!mediaPreview || (mediaInput && mediaInput.files && mediaInput.files.length > 0)) return;
+    if (!mediaPreview || isUploadingMedia || (!libraryMediaList && mediaInput && mediaInput.files && mediaInput.files.length > 0)) return;
     mediaPreview.replaceChildren();
     if (!selectedMediaIds.length) {
       mediaPreview.append(
@@ -385,7 +715,7 @@ window.SMMPageInitializers.postEditor = function () {
     });
     mediaPreview.append(
       makeText("p", selectedMediaIds.length + " workspace media item(s) attached"),
-      makeText("small", labels.join(", "))
+      makeText("small", labels.join(", ") + " (detaching keeps files in your Media library)")
     );
   }
 
@@ -408,21 +738,21 @@ window.SMMPageInitializers.postEditor = function () {
       btn.setAttribute("aria-pressed", isSelected ? "true" : "false");
       btn.append(makeText("strong", String(item.file_name || "Untitled media")));
       const sizeKb = Math.max(1, Math.round((Number(item.size_bytes) || 0) / 1024));
-      btn.append(makeText("small", String(item.media_type || "file") + " · " + sizeKb + " KB"));
+      const actionHint = isSelected ? " · Attached (click to detach)" : " · Click to attach";
+      btn.append(makeText("small", String(item.media_type || "file") + " · " + sizeKb + " KB" + actionHint));
       btn.addEventListener("click", () => {
         const idx = selectedMediaIds.indexOf(mediaId);
         if (idx >= 0) {
           selectedMediaIds.splice(idx, 1);
+          announceLibraryMedia("Detached from this draft. The original file remains in your Media library.");
         } else {
           if (selectedMediaIds.length >= 10) {
             announceLibraryMedia("You can attach up to 10 media items per post.", true);
             return;
           }
           selectedMediaIds.push(mediaId);
+          announceLibraryMedia(selectedMediaIds.length + " media item(s) attached to this post.");
         }
-        announceLibraryMedia(selectedMediaIds.length
-          ? selectedMediaIds.length + " media item(s) selected for this post."
-          : "Select up to 10 workspace media items to attach.");
         renderLibraryMedia();
         renderSelectedMediaPreview();
       });
@@ -692,6 +1022,9 @@ window.SMMPageInitializers.postEditor = function () {
       if (root.isConnected === false) return;
       activePostId = "";
       syncBrandLockState();
+      if (caption) caption.value = "";
+      if (hashtags) hashtags.value = "";
+      if (schedule) schedule.value = "";
       selectedMediaIds = [];
       loadedTargetConnectionIds = [];
       setPlatformOptions(brand?.value || "", "");
@@ -806,41 +1139,7 @@ window.SMMPageInitializers.postEditor = function () {
         announce("Requested post was not found in your workspace.", true);
         return;
       }
-      if (brand && match.brand_id) {
-        const targetBrandId = String(match.brand_id);
-        const matchingOption = [...(brand.options || brand.children || [])].find((opt) => String(opt.value) === targetBrandId);
-        if (matchingOption) brand.value = targetBrandId;
-      }
-      if (caption) caption.value = String(match.caption || "");
-      if (hashtags) hashtags.value = "";
-      const rawSchedule = match.scheduled_at_utc || match.scheduled_at;
-      if (schedule && rawSchedule) {
-        const formatted = formatScheduleInput(rawSchedule, match.timezone || resolveBrandTimeZone());
-        if (formatted) schedule.value = formatted;
-      }
-      selectedMediaIds = Array.isArray(match.media_ids)
-        ? match.media_ids.map((id) => String(id || "").trim()).filter(Boolean).slice(0, 10)
-        : [];
-      loadedTargetConnectionIds = Array.isArray(match.target_connection_ids)
-        ? match.target_connection_ids.map((id) => String(id || "").trim()).filter(Boolean)
-        : (Array.isArray(match.targets)
-          ? match.targets.map((t) => String(t?.social_connection_id || "").trim()).filter(Boolean)
-          : []);
-      setPlatformOptions(brand?.value || match.brand_id || "", loadedTargetConnectionIds[0] || "");
-      renderLibraryMedia();
-      renderSelectedMediaPreview();
-      render();
-      const postStatus = String(match.status || "").trim().toLowerCase();
-      const isEditable = !match.deleted_at && !["published", "publishing", "deleted"].includes(postStatus);
-      if (isEditable) {
-        activePostId = String(match.post_id || requestedPostId);
-        syncBrandLockState();
-        announce("Loaded post into editor. Click Save draft to update this post.");
-      } else {
-        activePostId = "";
-        syncBrandLockState();
-        announce("Loaded " + (postStatus || "archived") + " post into editor. Saving creates a new draft copy because this post can no longer be edited.");
-      }
+      applyPostToEditor(match, { focusEditor: false });
     } catch (error) {
       announce("Could not reach the TEST backend to load the requested post.", true);
     }

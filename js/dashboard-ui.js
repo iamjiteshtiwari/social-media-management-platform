@@ -543,6 +543,7 @@ window.SMMPageInitializers.dashboard = async function () {
         typeof window.removeEventListener === "function") {
       window.removeEventListener("smm:post-created", window.__smmCalendarPostRefreshHandler);
       window.removeEventListener("smm:post-updated", window.__smmCalendarPostRefreshHandler);
+      window.removeEventListener("smm:post-deleted", window.__smmCalendarPostRefreshHandler);
     }
     window.__smmCalendarPostRefreshHandler = () => {
       if (calendarCells.isConnected === false) return;
@@ -550,6 +551,7 @@ window.SMMPageInitializers.dashboard = async function () {
     };
     window.addEventListener("smm:post-created", window.__smmCalendarPostRefreshHandler);
     window.addEventListener("smm:post-updated", window.__smmCalendarPostRefreshHandler);
+    window.addEventListener("smm:post-deleted", window.__smmCalendarPostRefreshHandler);
   }
   loadCalendarPosts();
   const resetCalendarComposer = () => {
@@ -715,7 +717,14 @@ window.SMMPageInitializers.dashboard = async function () {
 
         const status = String(item.status || "available").toLowerCase();
         const retention = String(item.retention_status || "normal").toLowerCase();
-        if (item.media_id && status !== "published" && retention !== "protected" && typeof window.SMMApi?.deleteMedia === "function") {
+        const isProtected = status === "published" || retention === "protected";
+        if (isProtected) {
+          const badge = document.createElement("small");
+          badge.className = "panel-muted";
+          badge.textContent = status === "published" ? "Published · Protected" : "Protected";
+          card.appendChild(badge);
+        }
+        if (item.media_id && !isProtected && typeof window.SMMApi?.deleteMedia === "function") {
           const actions = document.createElement("div");
           actions.className = "media-item-actions";
           const deleteBtn = document.createElement("button");
@@ -732,7 +741,7 @@ window.SMMPageInitializers.dashboard = async function () {
             const confirmBtn = document.createElement("button");
             confirmBtn.type = "button";
             confirmBtn.className = "text-button";
-            confirmBtn.textContent = "Confirm delete";
+            confirmBtn.textContent = "Confirm permanent delete";
             confirmBtn.setAttribute("data-media-confirm-delete", String(item.media_id));
 
             const cancelBtn = document.createElement("button");
@@ -740,33 +749,59 @@ window.SMMPageInitializers.dashboard = async function () {
             cancelBtn.className = "text-button";
             cancelBtn.textContent = "Cancel";
 
-            cancelBtn.addEventListener("click", () => {
+            const resetDeletePrompt = () => {
               confirmBtn.remove();
               cancelBtn.remove();
               deleteBtn.hidden = false;
               delete deleteBtn.dataset.confirming;
+            };
+
+            setMediaFeedback("Click Confirm permanent delete to remove this file from your library. Media attached to drafts or posts cannot be deleted until detached.");
+
+            cancelBtn.addEventListener("click", () => {
+              resetDeletePrompt();
+              setMediaFeedback("Deletion cancelled. The file remains in your library.");
             });
 
             confirmBtn.addEventListener("click", async () => {
               const session = window.SMMApi?.readSession?.();
-              if (!session?.token) return;
+              if (!session?.token) {
+                setMediaFeedback("Your session is missing. Please sign in again.", true);
+                window.location.assign("login.html");
+                return;
+              }
               confirmBtn.disabled = true;
               cancelBtn.disabled = true;
               setMediaFeedback("Deleting media…");
               try {
                 const res = await window.SMMApi.deleteMedia(session.token, String(item.media_id));
                 if (!res?.ok) {
-                  setMediaFeedback(res?.message || res?.code || "Could not delete media.", true);
-                  confirmBtn.disabled = false;
-                  cancelBtn.disabled = false;
+                  if (["SESSION_INVALID", "SESSION_MISSING"].includes(res?.code)) {
+                    setMediaFeedback("Your session has expired. Please sign in again.", true);
+                    window.location.assign("login.html");
+                    return;
+                  }
+                  const deleteErrors = {
+                    MEDIA_IN_USE: "This media is still attached to a draft or post. Detach it from all posts before deleting.",
+                    MEDIA_PROTECTED: "This media is published or protected and cannot be deleted.",
+                    MEDIA_NOT_FOUND: "This media item was already removed or could not be found.",
+                    MEDIA_FOLDER_MISMATCH: "This media file cannot be deleted from your workspace folder.",
+                    TRY_AGAIN: "Workspace is busy. Please try deleting again."
+                  };
+                  setMediaFeedback(deleteErrors[res?.code] || res?.message || res?.code || "Could not delete media.", true);
+                  resetDeletePrompt();
                   return;
                 }
-                setMediaFeedback("Media deleted.");
+                setMediaFeedback("Media permanently deleted from your library.");
+                if (typeof window.CustomEvent === "function") {
+                  window.dispatchEvent(new window.CustomEvent("smm:media-updated", {
+                    detail: { action: "deleted", media_id: String(item.media_id) }
+                  }));
+                }
                 await loadLiveMedia();
               } catch (_) {
                 setMediaFeedback("Could not delete media. Please try again.", true);
-                confirmBtn.disabled = false;
-                cancelBtn.disabled = false;
+                resetDeletePrompt();
               }
             });
 
@@ -791,6 +826,11 @@ window.SMMPageInitializers.dashboard = async function () {
         if (result?.ok && Array.isArray(result.media)) {
           renderLiveMedia(result.media);
         } else if (result?.code) {
+          if (["SESSION_INVALID", "SESSION_MISSING"].includes(result.code)) {
+            setMediaFeedback("Your session has expired. Please sign in again.", true);
+            window.location.assign("login.html");
+            return;
+          }
           setMediaFeedback(result.message || result.code || "Could not load media library.", true);
         }
       } catch (_) {
@@ -821,7 +861,11 @@ window.SMMPageInitializers.dashboard = async function () {
         setMediaFeedback("Unsupported file type. Use JPEG, PNG, WebP, GIF, MP4, or WebM.", true);
         return;
       }
-      if (!file.size || file.size > MAX_UPLOAD_BYTES) {
+      if (!file.size) {
+        setMediaFeedback("Selected file is empty.", true);
+        return;
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
         setMediaFeedback("File exceeds the 8 MB upload limit.", true);
         return;
       }
@@ -841,10 +885,29 @@ window.SMMPageInitializers.dashboard = async function () {
             base64_data: String(reader.result || "")
           });
           if (!result?.ok) {
-            setMediaFeedback(result?.message || result?.code || "Upload failed.", true);
+            if (["SESSION_INVALID", "SESSION_MISSING"].includes(result?.code)) {
+              setMediaFeedback("Your session has expired. Please sign in again.", true);
+              window.location.assign("login.html");
+              return;
+            }
+            const uploadErrors = {
+              INVALID_MEDIA_UPLOAD: "Invalid media file or filename.",
+              MEDIA_SIZE_LIMIT: "File exceeds the 8 MB upload limit.",
+              MEDIA_CONTENT_TYPE_MISMATCH: "File contents do not match the selected file type.",
+              MEDIA_FOLDER_NOT_READY: "Your workspace media folder is not ready yet.",
+              MEDIA_RECORD_WRITE_FAILED: "Could not save media record. The upload was rolled back.",
+              USER_RESOURCES_NOT_READY: "Your workspace storage is not ready yet.",
+              TRY_AGAIN: "Workspace is busy. Please try uploading again."
+            };
+            setMediaFeedback(uploadErrors[result?.code] || result?.message || result?.code || "Upload failed.", true);
             return;
           }
           setMediaFeedback("Uploaded " + file.name + ".");
+          if (typeof window.CustomEvent === "function") {
+            window.dispatchEvent(new window.CustomEvent("smm:media-updated", {
+              detail: { action: "uploaded", media: result.media || null }
+            }));
+          }
           await loadLiveMedia();
         } catch (_) {
           setMediaFeedback("Upload failed. Please try again.", true);
