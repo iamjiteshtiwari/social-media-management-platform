@@ -12,7 +12,6 @@
   const legacyRedirects = new Map([
     ["social-accounts.html", "brand-management.html"],
     ["publishing-queue.html", "dashboard.html"],
-    ["media-library.html", "content-planner.html"],
     ["post-editor.html", "content-planner.html#calendar-post-composer"]
   ]);
   function resolveLegacyUrl(url) {
